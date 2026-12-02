@@ -16,7 +16,7 @@ export function Logo({
   /** Tighter size for headers/nav. */
   compact?: boolean;
 }) {
-  const size = className ?? (compact ? "h-9 sm:h-12" : "h-10");
+  const size = className ?? (compact ? "h-11 sm:h-16" : "h-12");
   const src = variant === "dark" ? "/brand/logo-dark.png" : "/brand/logo.png";
   return (
     // eslint-disable-next-line @next/next/no-img-element
