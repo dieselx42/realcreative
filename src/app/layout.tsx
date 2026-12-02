@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
+import { GoogleAnalytics } from "@/components/GoogleAnalytics";
+import { PageViewTracker } from "@/components/PageViewTracker";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
@@ -45,7 +47,13 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <head>
+        <GoogleAnalytics />
+      </head>
+      <body>
+        {children}
+        <PageViewTracker />
+      </body>
     </html>
   );
 }

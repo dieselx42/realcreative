@@ -39,8 +39,9 @@ export default function PrivacyPage() {
         <li>
           <strong>Standard technical data:</strong> like most websites, our
           hosting provider logs your IP address, browser type and the pages you
-          request. We do not set advertising or analytics cookies on the Service
-          at the time of writing.
+          request. We do not set advertising cookies on the Service.
+          We also use Google Analytics to measure how the Service is used (see
+          &ldquo;Analytics&rdquo; below).
         </li>
       </ul>
 
@@ -73,11 +74,35 @@ export default function PrivacyPage() {
           restaurant name and the audit findings, not your contact details.
         </li>
         <li>Resend &mdash; email delivery.</li>
+        <li>Google (Google Analytics) &mdash; aggregated website usage statistics.</li>
         <li>thum.io &mdash; a screenshot of the website address you submit.</li>
       </ul>
       <p>
         We may also disclose information if required by law, or in connection
         with a merger, sale or reorganization of our business.
+      </p>
+
+      <h2>Analytics</h2>
+      <p>
+        We use Google Analytics 4 to understand which pages are visited, how
+        visitors find the Service, and whether the audit is working for people.
+        It uses cookies or similar identifiers and receives your approximate
+        location, device and browser information, the pages you view and the
+        buttons you click. We do not send your restaurant name, website
+        address, city or contact details to Google Analytics, and we do not use
+        it for advertising or turn on Google&rsquo;s advertising features. For
+        visitors in the European Economic Area, the United Kingdom and
+        Switzerland, analytics cookies are switched off. You can also block
+        analytics with your browser&rsquo;s privacy settings, or by installing
+        Google&rsquo;s{" "}
+        <a
+          href="https://tools.google.com/dlpage/gaoptout"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Analytics opt-out browser add-on
+        </a>
+        .
       </p>
 
       <h2>How long we keep it</h2>

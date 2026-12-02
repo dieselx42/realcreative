@@ -5,6 +5,7 @@ import { useFormState, useFormStatus } from "react-dom";
 
 import { startScan, type ScanStartState } from "@/app/actions";
 import { TurnstileField } from "@/components/TurnstileField";
+import { track } from "@/lib/analytics";
 import { GOAL_OPTIONS, type GoalValue } from "@/lib/validation";
 
 const initialState: ScanStartState = { ok: false };
@@ -48,7 +49,19 @@ export function ScanStartForm() {
   const [goal, setGoal] = useState<GoalValue | "">("");
 
   return (
-    <form action={formAction} className="space-y-4" noValidate>
+    <form
+      action={formAction}
+      className="space-y-4"
+      noValidate
+      onSubmit={(e) => {
+        // Count real attempts only (all three required fields filled in).
+        const data = new FormData(e.currentTarget);
+        const filled = ["restaurantName", "websiteUrl", "city"].every(
+          (k) => String(data.get(k) ?? "").trim().length > 0,
+        );
+        if (filled) track("scan_started", { goal: goal || "none" });
+      }}
+    >
       {state.formError ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {state.formError}

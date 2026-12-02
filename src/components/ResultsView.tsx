@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { LeadCaptureForm } from "@/components/LeadCaptureForm";
 import { Logo } from "@/components/Logo";
 import { ScoreDial } from "@/components/ScoreDial";
+import { track } from "@/lib/analytics";
 import { BOOKING_FALLBACK_HREF, BRAND } from "@/lib/brand";
 import { GOAL_OPTIONS } from "@/lib/validation";
 import type {
@@ -415,6 +416,17 @@ export function ResultsView({
   const [failMessage, setFailMessage] = useState<string | undefined>();
   const [attempt, setAttempt] = useState(0);
   const [unlocked, setUnlocked] = useState(false);
+  const completedTracked = useRef(false);
+
+  // Analytics: one scan_completed per page view, with the score band only.
+  useEffect(() => {
+    if (!result || completedTracked.current) return;
+    completedTracked.current = true;
+    const score = Math.round(result.totalScore);
+    const band =
+      score >= 80 ? "80-100" : score >= 60 ? "60-79" : score >= 40 ? "40-59" : "0-39";
+    track("scan_completed", { score, score_band: band });
+  }, [result]);
 
   useEffect(() => {
     let cancelled = false;
@@ -799,7 +811,10 @@ export function ResultsView({
                     scanPass,
                     summary: buildScanSummary(result, meta),
                   }}
-                  onUnlock={() => setUnlocked(true)}
+                  onUnlock={() => {
+                    track("report_unlocked");
+                    setUnlocked(true);
+                  }}
                 />
               </div>
             </div>
@@ -819,6 +834,12 @@ export function ResultsView({
             href={CALENDLY_URL ?? BOOKING_FALLBACK_HREF}
             target={CALENDLY_URL ? "_blank" : undefined}
             rel={CALENDLY_URL ? "noopener noreferrer" : undefined}
+            onClick={() =>
+              track("cta_click", {
+                cta: "growth_review",
+                method: CALENDLY_URL ? "scheduler" : "email",
+              })
+            }
             className="mt-6 inline-flex items-center justify-center rounded-lg bg-brand-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-600"
           >
             Schedule a Free Growth Review
