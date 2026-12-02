@@ -427,10 +427,20 @@ export function ResultsView({
 
     let attempts = 0;
     const MAX_ATTEMPTS = 40; // ~40 × 3s ≈ 2 min before giving up
+    // A slow site can push the server past its time limit (504). The partial work
+    // is cached, so asking again usually finishes quickly. Retry server errors and
+    // network blips a couple of times; client errors (4xx) fail straight away.
+    let errorRetries = 0;
+    const MAX_ERROR_RETRIES = 2;
 
     const poll = async () => {
       try {
         const res = await fetch(`/api/scan/${scanId}?${query.toString()}`);
+        if (!res.ok && res.status >= 500 && errorRetries < MAX_ERROR_RETRIES) {
+          errorRetries += 1;
+          if (!cancelled) setTimeout(poll, 2000);
+          return;
+        }
         if (!res.ok && res.status !== 202) {
           // Surface the server's reason (unreachable site, rate limit, …) when given.
           let message: string | undefined;
@@ -462,7 +472,13 @@ export function ResultsView({
         setResult(data);
         setMeta(data.meta ?? null);
       } catch {
-        if (!cancelled) setFailed(true);
+        if (cancelled) return;
+        if (errorRetries < MAX_ERROR_RETRIES) {
+          errorRetries += 1;
+          setTimeout(poll, 2000);
+          return;
+        }
+        setFailed(true);
       }
     };
 
