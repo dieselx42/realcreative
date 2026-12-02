@@ -295,7 +295,12 @@ function analyze(
   const linkMatches = (re: RegExp) =>
     links.some((l) => re.test(l.href) || re.test(l.text));
 
-  const bodyText = $("body").text().replace(/\s+/g, " ").trim();
+  // Visible text only: cheerio's .text() would also include <script> and <style>
+  // contents (analytics config, widget JSON...), which caused false matches such
+  // as an "Order CTA" that no visitor can see.
+  const $visible = load(homeHtml);
+  $visible("script, style, noscript, template").remove();
+  const bodyText = $visible("body").text().replace(/\s+/g, " ").trim();
   const lowerHtml = homeHtml.toLowerCase();
 
   // If the homepage is essentially empty (likely a client-rendered SPA shell),
