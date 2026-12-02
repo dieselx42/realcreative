@@ -26,6 +26,13 @@ export interface RevenueInput {
   hasEmailCapture: boolean;
   hasLoyalty: boolean;
   lcpMs?: number;
+  /**
+   * Whether the scan could actually see ordering / retention signals. When it
+   * couldn't (e.g. a JavaScript-built site), we say nothing about them rather
+   * than claim "no email capture". Both default to true.
+   */
+  orderingMeasured?: boolean;
+  retentionMeasured?: boolean;
 }
 
 export interface RevenueOpportunity {
@@ -73,7 +80,11 @@ export function computeRevenueImpact(input: RevenueInput): RevenueImpact {
   // 1. Marketplace commissions — only when they lean on a marketplace with no
   //    commission-free direct ordering. Assume a share of orders flows through
   //    the marketplace at the commission rate.
-  if (input.hasMarketplace && !input.hasDirectOrdering) {
+  if (
+    input.orderingMeasured !== false &&
+    input.hasMarketplace &&
+    !input.hasDirectOrdering
+  ) {
     const low = estMonthlyOrders * 0.4 * avgTicket * (commissionRate - 0.05);
     const high = estMonthlyOrders * 0.7 * avgTicket * (commissionRate + 0.05);
     opportunities.push({
@@ -102,7 +113,10 @@ export function computeRevenueImpact(input: RevenueInput): RevenueImpact {
   }
 
   // 3. Repeat orders left on the table — no way to capture and re-engage guests.
-  if (!input.hasEmailCapture || !input.hasLoyalty) {
+  if (
+    input.retentionMeasured !== false &&
+    (!input.hasEmailCapture || !input.hasLoyalty)
+  ) {
     const low = estMonthlyOrders * 0.05 * avgTicket;
     const high = estMonthlyOrders * 0.15 * avgTicket;
     opportunities.push({

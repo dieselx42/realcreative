@@ -50,6 +50,13 @@ export interface ScanPipelineOutput {
   meta: ScanResultMeta;
 }
 
+function isMeasured(
+  categories: { key: CategoryKey; measured?: boolean }[],
+  key: CategoryKey,
+): boolean {
+  return categories.find((c) => c.key === key)?.measured !== false;
+}
+
 const WEBSITE_CATEGORIES: CategoryKey[] = [
   "conversion",
   "online_ordering",
@@ -172,6 +179,8 @@ export async function runScanPipeline(
     hasEmailCapture: findingOk(crawl.findings, "retention_crm", "Email"),
     hasLoyalty: findingOk(crawl.findings, "retention_crm", "Loyalty"),
     lcpMs: performance.metrics.lcpMs,
+    orderingMeasured: isMeasured(result.categories, "online_ordering"),
+    retentionMeasured: isMeasured(result.categories, "retention_crm"),
   });
 
   let recommendationSource: "claude" | "template" = "template";
