@@ -21,6 +21,8 @@ interface ResultsViewProps {
   businessName?: string;
   city?: string;
   goal?: string;
+  /** Signed pass from the landing form; needed to run a fresh scan. */
+  scanPass?: string;
 }
 
 const SCAN_STEPS = [
@@ -404,6 +406,7 @@ export function ResultsView({
   businessName,
   city,
   goal,
+  scanPass,
 }: ResultsViewProps) {
   const [step, setStep] = useState(0);
   const [result, setResult] = useState<ScanResult | null>(null);
@@ -420,6 +423,7 @@ export function ResultsView({
     const query = new URLSearchParams({ u: websiteUrl });
     if (businessName) query.set("n", businessName);
     if (city) query.set("c", city);
+    if (scanPass) query.set("p", scanPass);
 
     let attempts = 0;
     const MAX_ATTEMPTS = 40; // ~40 × 3s ≈ 2 min before giving up
@@ -466,7 +470,7 @@ export function ResultsView({
     return () => {
       cancelled = true;
     };
-  }, [scanId, websiteUrl, businessName, city, attempt]);
+  }, [scanId, websiteUrl, businessName, city, scanPass, attempt]);
 
   useEffect(() => {
     const isLastStep = step >= SCAN_STEPS.length - 1;
@@ -743,6 +747,7 @@ export function ResultsView({
                     websiteUrl,
                     city: city ?? "",
                     goal,
+                    scanPass,
                     summary: buildScanSummary(result, meta),
                   }}
                   onUnlock={() => setUnlocked(true)}

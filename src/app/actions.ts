@@ -2,6 +2,7 @@
 
 import { randomUUID } from "crypto";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -10,8 +11,15 @@ import {
   sendReportEmail,
   type LeadAlertSummary,
 } from "@/lib/email";
-import { attachLeadToScan, logScan } from "@/lib/store";
+import { ipFromHeaders, rateLimit } from "@/lib/rate-limit";
+import {
+  createScanPass,
+  isScanPassEnforced,
+  verifyScanPass,
+} from "@/lib/scan-pass";
+import { attachLeadToScan, getScanRequest, logScan } from "@/lib/store";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
+import { verifyTurnstile } from "@/lib/turnstile";
 import {
   GOAL_OPTIONS,
   leadCaptureSchema,
@@ -25,6 +33,11 @@ export interface ScanStartState {
   errors?: FieldErrors;
   formError?: string;
 }
+
+/** Scans one connection may start per hour (best-effort, per server instance). */
+const SCAN_STARTS_PER_HOUR = 10;
+/** Lead-form submissions one connection may make per hour. */
+const LEADS_PER_HOUR = 8;
 
 /**
  * Step 1 — landing form. Validates the minimal fields + goal, records the scan
@@ -48,6 +61,30 @@ export async function startScan(
     return { ok: false, errors: toFieldErrors(parsed.error) };
   }
 
+  // Bot protection. Each scan spends paid API credits, so only real visitors
+  // get one: a per-connection throttle first, then the Cloudflare Turnstile
+  // check (active once TURNSTILE_SECRET_KEY is set).
+  const ip = ipFromHeaders(headers());
+  const throttle = rateLimit(`start:${ip}`, SCAN_STARTS_PER_HOUR, 60 * 60 * 1000);
+  if (!throttle.ok) {
+    return {
+      ok: false,
+      formError:
+        "You've run a lot of scans from this connection. Please try again in a little while.",
+    };
+  }
+
+  const human = await verifyTurnstile(formData.get("cf-turnstile-response"), ip);
+  if (!human.ok) {
+    return {
+      ok: false,
+      formError:
+        human.reason === "missing"
+          ? "Please wait a moment while we finish a quick security check, then press the button again. If this keeps happening, turn off any content blockers for this page."
+          : "The security check didn't pass. Please try again.",
+    };
+  }
+
   const scanId = randomUUID();
 
   // Record the scan up front, keyed on the id the results page uses. Best-effort:
@@ -69,6 +106,11 @@ export async function startScan(
     c: parsed.data.city,
   });
   if (parsed.data.goal) query.set("g", parsed.data.goal);
+
+  // Signed pass: the results page needs it to run the scan and to submit the
+  // lead form (see scan-pass.ts).
+  const pass = createScanPass(scanId, parsed.data.websiteUrl);
+  if (pass) query.set("p", pass);
 
   // redirect() throws internally, so it must be the last thing we do.
   redirect(`/results/${scanId}?${query.toString()}`);
@@ -145,6 +187,49 @@ export async function captureLead(
 
   if (!parsed.success) {
     return { ok: false, errors: toFieldErrors(parsed.error) };
+  }
+
+  // Abuse guards. This form sends an email to whatever address is typed in, so
+  // it must not be scriptable: it needs the signed pass issued when a real scan
+  // was started, is throttled per connection, and accepts one lead per scan.
+  const rawUrl = formData.get("websiteUrl");
+  const rawPass = formData.get("scanPass");
+  if (
+    isScanPassEnforced() &&
+    (!scanId ||
+      !verifyScanPass(
+        typeof rawPass === "string" ? rawPass : null,
+        scanId,
+        typeof rawUrl === "string" ? rawUrl : parsed.data.websiteUrl,
+      ))
+  ) {
+    return {
+      ok: false,
+      formError: "This report has expired. Please run a new scan to continue.",
+    };
+  }
+
+  const throttle = rateLimit(
+    `lead:${ipFromHeaders(headers())}`,
+    LEADS_PER_HOUR,
+    60 * 60 * 1000,
+  );
+  if (!throttle.ok) {
+    return {
+      ok: false,
+      formError: "Too many submissions from this connection. Please try again later.",
+    };
+  }
+
+  if (scanId) {
+    try {
+      const existing = await getScanRequest(scanId);
+      // Already captured for this scan (double-click, replay): succeed quietly
+      // without saving or emailing a second time.
+      if (existing?.leadId) return { ok: true };
+    } catch (error) {
+      console.warn("Could not check for an existing lead", error);
+    }
   }
 
   // 1. Persist. Only counts as durable when a real database is configured —

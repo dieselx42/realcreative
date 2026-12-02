@@ -5,7 +5,7 @@ import { getScanRequest } from "@/lib/store";
 
 interface ResultsPageProps {
   params: { id: string };
-  searchParams: { u?: string; n?: string; c?: string; g?: string };
+  searchParams: { u?: string; n?: string; c?: string; g?: string; p?: string };
 }
 
 export default async function ResultsPage({
@@ -37,6 +37,7 @@ export default async function ResultsPage({
       businessName={businessName}
       city={city}
       goal={searchParams.g}
+      scanPass={searchParams.p}
     />
   );
 }

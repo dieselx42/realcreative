@@ -42,6 +42,8 @@ export interface LeadCaptureContext {
   websiteUrl: string;
   city: string;
   goal?: string;
+  /** Signed pass from the landing form; the server requires it to save a lead. */
+  scanPass?: string;
   /** JSON scan summary (score, gaps, revenue) for the new-lead alert email. */
   summary?: string;
 }
@@ -78,6 +80,9 @@ export function LeadCaptureForm({
       <input type="hidden" name="city" value={context.city} />
       {context.goal ? (
         <input type="hidden" name="goal" value={context.goal} />
+      ) : null}
+      {context.scanPass ? (
+        <input type="hidden" name="scanPass" value={context.scanPass} />
       ) : null}
       <input type="hidden" name="reportUrl" value={reportUrl} />
       {context.summary ? (

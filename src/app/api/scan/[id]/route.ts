@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { runScanPipeline } from "@/lib/scan/run";
+import { verifyScanPass } from "@/lib/scan-pass";
 import {
+  countScanRequestsSince,
   getScanRequest,
   getStoredScanResult,
   saveScanResult,
@@ -13,6 +15,19 @@ import { isPublicHttpUrl } from "@/lib/url-safety";
 /** Fresh scans allowed per client per window (best-effort, per instance). */
 const SCANS_PER_WINDOW = 15;
 const SCAN_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * Hard ceiling on scans started in any rolling 24 hours, across all visitors:
+ * a spend backstop that holds even if someone defeats the bot check. Override
+ * with MAX_SCANS_PER_DAY.
+ */
+const DEFAULT_MAX_SCANS_PER_DAY = 400;
+function maxScansPerDay(): number {
+  const configured = Number(process.env.MAX_SCANS_PER_DAY);
+  return Number.isFinite(configured) && configured > 0
+    ? configured
+    : DEFAULT_MAX_SCANS_PER_DAY;
+}
 
 /**
  * PageSpeed Insights runs a full Lighthouse audit server-side and often takes
@@ -76,6 +91,19 @@ export async function GET(
     });
   }
 
+  // A fresh scan spends paid API credits, so it only runs for a request that
+  // came through the form (signed pass), never for a bare /api/scan/<id>?u=…
+  // call. Stored results above are free and need no pass.
+  if (!verifyScanPass(url.searchParams.get("p"), params.id, websiteUrl)) {
+    return NextResponse.json(
+      {
+        error:
+          "This scan link has expired. Please start a new scan from the home page.",
+      },
+      { status: 403 },
+    );
+  }
+
   // 2. Background job in flight — tell the client to keep polling.
   if (isTriggerConfigured() && scanRequest) {
     const ageMs = Date.now() - new Date(scanRequest.createdAt).getTime();
@@ -97,6 +125,20 @@ export async function GET(
     return NextResponse.json(
       { error: "Too many scans. Please try again later." },
       { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } },
+    );
+  }
+
+  const startedToday = await countScanRequestsSince(
+    new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+  );
+  if (startedToday !== null && startedToday > maxScansPerDay()) {
+    console.error(`Daily scan cap reached (${startedToday} started in 24h)`);
+    return NextResponse.json(
+      {
+        error:
+          "We're running a lot of scans right now. Please try again in a few hours.",
+      },
+      { status: 503, headers: { "Retry-After": "3600" } },
     );
   }
 

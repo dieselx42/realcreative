@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 
 import { startScan, type ScanStartState } from "@/app/actions";
+import { TurnstileField } from "@/components/TurnstileField";
 import { GOAL_OPTIONS, type GoalValue } from "@/lib/validation";
 
 const initialState: ScanStartState = { ok: false };
@@ -124,7 +125,10 @@ export function ScanStartForm() {
         </div>
       </fieldset>
 
-      <SubmitButton />
+      <div>
+        <TurnstileField resetSignal={state} />
+        <SubmitButton />
+      </div>
 
       <p className="text-center text-xs text-ink-muted">
         Takes 30 seconds. No credit card.

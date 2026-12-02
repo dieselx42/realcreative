@@ -134,6 +134,29 @@ export async function listScanRequests(): Promise<ScanRequest[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+/**
+ * How many scans were started since `sinceIso`, or null when that can't be
+ * known (no database, or the query failed). Used for the daily scan budget, so
+ * callers must treat null as "don't block".
+ */
+export async function countScanRequestsSince(
+  sinceIso: string,
+): Promise<number | null> {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const supabase = createServiceSupabaseClient();
+    const { count, error } = await supabase
+      .from("scan_requests")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", sinceIso);
+    if (error) throw error;
+    return count ?? null;
+  } catch (error) {
+    console.warn("Could not count recent scans", error);
+    return null;
+  }
+}
+
 // --- Fallback implementation ----------------------------------------------
 
 function logScanInFallback(input: ScanLogInput): void {

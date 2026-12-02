@@ -46,8 +46,12 @@ export function rateLimit(
 }
 
 /** Best-effort client IP from proxy headers (Vercel sets x-forwarded-for). */
-export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
+export function ipFromHeaders(headers: { get(name: string): string | null }): string {
+  const forwarded = headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0].trim();
-  return request.headers.get("x-real-ip") ?? "unknown";
+  return headers.get("x-real-ip") ?? "unknown";
+}
+
+export function clientIp(request: Request): string {
+  return ipFromHeaders(request.headers);
 }
