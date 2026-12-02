@@ -17,10 +17,10 @@ import type { CategoryScore, Recommendation } from "@/lib/types";
  * Requires ANTHROPIC_API_KEY. When it's absent, or the call fails, the caller
  * falls back to the static templates (src/lib/scoring/recommendations.ts) and
  * the reason is surfaced in `result.error` (and the scan meta) for debugging.
- * The model is overridable via ANTHROPIC_MODEL (defaults to Claude Opus 4.8).
+ * The model is overridable via ANTHROPIC_MODEL (defaults to Claude Sonnet 5.5).
  */
 
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-4-8";
+const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 
 export function isAiRecommendationsConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
