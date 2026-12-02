@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 
 import { BRAND } from "@/lib/brand";
+import { OG_LOGO } from "@/lib/og-logo";
 
 export const alt = `${BRAND.name} — free restaurant website audit`;
 export const size = { width: 1200, height: 630 };
@@ -22,10 +23,14 @@ export default function OpenGraphImage() {
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", fontSize: 40, fontWeight: 800 }}>
-          <span style={{ color: "#ffffff" }}>My</span>
-          <span style={{ color: "#f97316" }}>Restaurant</span>
-          <span style={{ color: "#ffffff", marginLeft: 14 }}>Score</span>
+        <div style={{ display: "flex", alignItems: "center" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={OG_LOGO.src}
+            width={400}
+            height={Math.round((400 * OG_LOGO.height) / OG_LOGO.width)}
+            alt={BRAND.name}
+          />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
