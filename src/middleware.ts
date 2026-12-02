@@ -1,61 +1,69 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import {
+  SESSION_COOKIE,
+  safeNextPath,
+  sessionSecret,
+  verifySessionToken,
+} from "@/lib/admin-session";
+
 /**
- * Locks /admin behind HTTP Basic auth.
+ * Locks /admin behind a login page and a signed session cookie.
  *
- * Fails CLOSED: if ADMIN_PASSWORD is not set in the environment, the admin is
- * disabled entirely rather than left open. Set ADMIN_PASSWORD in Vercel
- * (Project → Settings → Environment Variables) to enable it. Any username works;
- * only the password is checked.
+ * - No valid session  → redirected to /admin/login (the only /admin page that is
+ *   reachable without one).
+ * - Fails CLOSED: with ADMIN_PASSWORD unset the admin is disabled, not open.
+ * - Every /admin response is marked no-store, noindex, un-frameable and sends no
+ *   referrer, so admin pages are never cached, indexed or embedded.
  */
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin", "/admin/:path*"],
 };
 
-/** Constant-time string comparison (no early exit on the first mismatch). */
-function safeEqual(a: string, b: string): boolean {
-  let diff = a.length ^ b.length;
-  const length = Math.max(a.length, b.length);
-  for (let i = 0; i < length; i += 1) {
-    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  }
-  return diff === 0;
+function hardened(response: NextResponse): NextResponse {
+  response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  response.headers.set("Cache-Control", "no-store, max-age=0");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  return response;
 }
 
-const NO_INDEX = "noindex, nofollow";
+export async function middleware(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const secret = await sessionSecret();
 
-export function middleware(request: NextRequest) {
-  const password = process.env.ADMIN_PASSWORD;
-
-  if (!password) {
-    return new NextResponse(
-      "Admin is disabled. Set the ADMIN_PASSWORD environment variable to enable it.",
-      { status: 503, headers: { "X-Robots-Tag": NO_INDEX } },
+  if (!secret) {
+    return hardened(
+      new NextResponse(
+        "Admin is disabled. Set the ADMIN_PASSWORD environment variable to enable it.",
+        { status: 503 },
+      ),
     );
   }
 
-  const header = request.headers.get("authorization") ?? "";
-  if (header.startsWith("Basic ")) {
-    try {
-      const decoded = atob(header.slice(6));
-      const separator = decoded.indexOf(":");
-      const supplied = separator >= 0 ? decoded.slice(separator + 1) : "";
-      if (safeEqual(supplied, password)) {
-        const response = NextResponse.next();
-        response.headers.set("X-Robots-Tag", NO_INDEX);
-        response.headers.set("Cache-Control", "no-store");
-        return response;
-      }
-    } catch {
-      // Malformed header — fall through to the 401 challenge.
+  const signedIn = await verifySessionToken(
+    request.cookies.get(SESSION_COOKIE)?.value,
+    secret,
+  );
+
+  const isLogin = pathname === "/admin/login" || pathname === "/admin/login/";
+
+  if (isLogin) {
+    // Already signed in: skip the form.
+    if (signedIn && request.method === "GET") {
+      const next = safeNextPath(request.nextUrl.searchParams.get("next"));
+      return hardened(NextResponse.redirect(new URL(next, request.url)));
     }
+    return hardened(NextResponse.next());
   }
 
-  return new NextResponse("Authentication required.", {
-    status: 401,
-    headers: {
-      "WWW-Authenticate": 'Basic realm="My Restaurant Score admin", charset="UTF-8"',
-      "X-Robots-Tag": NO_INDEX,
-    },
-  });
+  if (!signedIn) {
+    const url = new URL("/admin/login", request.url);
+    url.searchParams.set("next", safeNextPath(`${pathname}${search}`));
+    return hardened(NextResponse.redirect(url));
+  }
+
+  return hardened(NextResponse.next());
 }

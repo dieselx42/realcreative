@@ -3,6 +3,8 @@ import Link from "next/link";
 
 import { listScanRequests } from "@/lib/store";
 
+import { logoutAction } from "./login/actions";
+
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -10,7 +12,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Access is gated by HTTP Basic auth in src/middleware.ts (ADMIN_PASSWORD).
+// Access is gated by the login page + signed session cookie (src/middleware.ts,
+// src/app/admin/login, ADMIN_PASSWORD).
 export default async function AdminPage() {
   let scans: Awaited<ReturnType<typeof listScanRequests>> = [];
   let loadError: string | null = null;
@@ -28,9 +31,16 @@ export default async function AdminPage() {
           <span className="text-lg font-bold text-ink">
             Admin · Scan requests
           </span>
-          <Link href="/" className="btn-secondary">
-            Back to site
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/" className="btn-secondary">
+              Back to site
+            </Link>
+            <form action={logoutAction}>
+              <button type="submit" className="btn-secondary">
+                Sign out
+              </button>
+            </form>
+          </div>
         </div>
       </header>
 
