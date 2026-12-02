@@ -2,7 +2,7 @@ import { BRAND } from "@/lib/brand";
 
 /**
  * The brand logo (growth-chart + cloche mark in a score ring, with the
- * MyRestaurantScore wordmark). PNGs in /public/brand are trimmed tightly, so
+ * MyRestaurantScore.com wordmark). PNGs in /public/brand are trimmed tightly, so
  * the rendered height maps directly to the visible logo.
  * `variant="dark"` is the white-text version for dark backgrounds.
  */
@@ -23,8 +23,8 @@ export function Logo({
     <img
       src={src}
       alt={BRAND.name}
-      width={1000}
-      height={220}
+      width={1200}
+      height={218}
       className={`w-auto ${size}`}
     />
   );
