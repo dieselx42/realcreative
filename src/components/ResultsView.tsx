@@ -380,7 +380,7 @@ function buildScanSummary(
 ): string {
   if (!result) return "";
   const weakest = [...result.categories]
-    .filter((c) => c.maxPoints > 0)
+    .filter((c) => c.maxPoints > 0 && c.measured !== false)
     .sort((a, b) => a.score / a.maxPoints - b.score / b.maxPoints)
     .slice(0, 3)
     .map((c) => ({ label: c.label, score: c.score, max: c.maxPoints }));
@@ -543,6 +543,18 @@ export function ResultsView({
 
   const topRecommendations = result.recommendations.slice(0, 5);
 
+  // When some areas couldn't be measured, say so next to the score instead of
+  // letting a partial score pass as a complete one.
+  const unmeasuredCount = result.categories.filter(
+    (c) => c.measured === false,
+  ).length;
+  const partialNote =
+    unmeasuredCount > 0
+      ? `Partial score: we could measure ${
+          result.categories.length - unmeasuredCount
+        } of ${result.categories.length} areas for this site. The score is based on those only, and the rest are marked "Not measured" below.`
+      : null;
+
   return (
     <main className="min-h-screen bg-slate-50 pb-16">
       <header className="border-b border-slate-200 bg-white print:hidden">
@@ -585,6 +597,11 @@ export function ResultsView({
               restaurants, what the gaps may be costing you, and the highest-impact
               fixes to win back orders.
             </p>
+            {partialNote ? (
+              <p className="mt-3 max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                {partialNote}
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -611,9 +628,13 @@ export function ResultsView({
           <h2 className="text-lg font-bold text-ink">Category breakdown</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {result.categories.map((category) => {
-              const pct = Math.round(
-                (category.score / category.maxPoints) * 100,
-              );
+              const unmeasured = category.measured === false;
+              const unmeasuredReason = meta?.notMeasured?.find(
+                (n) => n.category === category.key,
+              )?.reason;
+              const pct = unmeasured
+                ? 0
+                : Math.round((category.score / category.maxPoints) * 100);
               const livePerf =
                 category.key === "website_performance" &&
                 meta?.performance?.source === "pagespeed"
@@ -655,12 +676,18 @@ export function ResultsView({
                         <LiveBadge label="Live Google data" tone="amber" />
                       ) : null}
                     </span>
-                    <span className="text-sm font-semibold text-ink-soft">
-                      {category.score}
-                      <span className="text-ink-muted">
-                        /{category.maxPoints}
+                    {unmeasured ? (
+                      <span className="text-sm font-semibold text-ink-muted">
+                        Not measured
                       </span>
-                    </span>
+                    ) : (
+                      <span className="text-sm font-semibold text-ink-soft">
+                        {category.score}
+                        <span className="text-ink-muted">
+                          /{category.maxPoints}
+                        </span>
+                      </span>
+                    )}
                   </div>
                   <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
@@ -668,6 +695,12 @@ export function ResultsView({
                       style={{ width: `${pct}%` }}
                     />
                   </div>
+                  {unmeasured ? (
+                    <p className="mt-2 text-xs text-ink-muted">
+                      {unmeasuredReason ??
+                        "We couldn't measure this area for this site."}
+                    </p>
+                  ) : null}
                   {livePerf ? (
                     <PerformanceVitals metrics={livePerf.metrics} />
                   ) : null}

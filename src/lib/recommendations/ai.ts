@@ -64,7 +64,8 @@ Rules:
 - Ground every recommendation in the provided data: cite the actual metric, missing feature, rating, or score. Never invent facts not in the data.
 - Be concrete and specific to THIS restaurant, not generic advice. Prefer a clear next step over platitudes.
 - Keep each title short (max ~8 words) and each detail to 1-2 sentences.
-- Choose the category that best matches each recommendation.
+- Choose the category that best matches each recommendation, and use at most two recommendations per category.
+- "findings.notMeasured" lists categories we could not score, with the reason. Never state facts about those categories (do not say a feature is missing or present). If the reason is that the site builds its pages with JavaScript, you may recommend serving the key content (menu, order button, phone, hours) as plain HTML so search engines and tools can read it.
 
 Respond with ONLY a JSON object, no prose and no markdown code fences, of exactly this shape:
 {"recommendations":[{"category":"<one of: ${CATEGORY_KEYS.join(

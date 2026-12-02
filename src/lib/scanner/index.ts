@@ -15,15 +15,15 @@ export { runBusinessProfileScan } from "@/lib/scanner/business-profile";
  *
  * Each scanner gathers raw signals for one or more score categories and returns
  * a normalized 0..1 value per category it covers. The scoring engine multiplies
- * these by each category's `maxPoints`; categories with no signal fall back to
- * deterministic placeholder scoring.
+ * these by each category's `maxPoints`; categories with no signal are marked
+ * "not measured" and left out of the total rather than guessed.
  *
  * Real implementations:
  *   - performanceScanner: Google PageSpeed → Website Performance
  *   - crawlScanner: Cheerio homepage crawl → Conversion, Online Ordering,
  *     Retention/CRM, Brand/Content
  *   - businessProfileScanner: DataForSEO Google Business Profile → Local SEO,
- *     Reputation (falls back when credentials are absent)
+ *     Reputation (not measured when credentials are absent)
  */
 
 /** All registered scanners. The orchestrator runs these and merges signals. */

@@ -50,6 +50,47 @@ export interface ScanPipelineOutput {
   meta: ScanResultMeta;
 }
 
+const WEBSITE_CATEGORIES: CategoryKey[] = [
+  "conversion",
+  "online_ordering",
+  "retention_crm",
+  "brand_content",
+];
+
+/** Plain-English reason for each category that no scanner could measure. */
+function describeNotMeasured(
+  categories: ScanResult["categories"],
+  errors: {
+    performanceError?: string;
+    crawlError?: string;
+    businessError?: string;
+    crawlReasons?: Partial<Record<CategoryKey, string>>;
+  },
+): NonNullable<ScanResultMeta["notMeasured"]> {
+  const reasons: NonNullable<ScanResultMeta["notMeasured"]> = [];
+  for (const category of categories) {
+    if (category.measured !== false) continue;
+    let reason: string;
+    if (errors.crawlReasons?.[category.key]) {
+      reason = errors.crawlReasons[category.key] as string;
+    } else if (category.key === "website_performance") {
+      reason = errors.performanceError
+        ? "Google's mobile speed test didn't finish for this site, so we left speed out rather than guess."
+        : "We couldn't run a mobile speed test on this site.";
+    } else if (WEBSITE_CATEGORIES.includes(category.key)) {
+      reason = /javascript|too little/i.test(errors.crawlError ?? "")
+        ? "This site builds its pages with JavaScript, so a basic scan can't see its buttons, links or photos. Your team can run a full check."
+        : "We couldn't read this website's pages, so this area wasn't scored.";
+    } else {
+      reason = /no business name/i.test(errors.businessError ?? "")
+        ? "We need your restaurant's name to look up its Google listing."
+        : "We couldn't match this restaurant to a Google Business Profile, so this area wasn't scored.";
+    }
+    reasons.push({ category: category.key, reason });
+  }
+  return reasons;
+}
+
 export async function runScanPipeline(
   input: ScanPipelineInput,
 ): Promise<ScanPipelineOutput> {
@@ -69,7 +110,16 @@ export async function runScanPipeline(
     ...business.signals,
   };
 
-  const result = generateScanResult(scanId, websiteUrl, signals);
+  const result = generateScanResult(scanId, signals);
+
+  // Say plainly why any category could not be measured, instead of inventing a
+  // score for it. The reasons are shown on the report and given to Claude.
+  const notMeasured = describeNotMeasured(result.categories, {
+    performanceError: performance.error,
+    crawlError: crawl.error,
+    businessError: business.error,
+    crawlReasons: crawl.unmeasured,
+  });
 
   // Competitor benchmarking and the reviews lookup both depend on the matched
   // business, so they run after the business-profile scan (in parallel).
@@ -131,8 +181,12 @@ export async function runScanPipeline(
       businessName,
       city,
       websiteUrl,
-      categories: result.categories,
+      categories: result.categories.filter((c) => c.measured !== false),
       findings: {
+        notMeasured: notMeasured.map((n) => ({
+          category: n.category,
+          reason: n.reason,
+        })),
         performance: { source: performance.source, metrics: performance.metrics },
         crawl: {
           source: crawl.source,
@@ -185,6 +239,7 @@ export async function runScanPipeline(
   }
 
   const meta: ScanResultMeta = {
+    notMeasured: notMeasured.length > 0 ? notMeasured : undefined,
     recommendations: { source: recommendationSource, error: recommendationError },
     performance: {
       source: performance.source,

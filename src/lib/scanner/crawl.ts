@@ -54,6 +54,14 @@ interface Provider {
   name: string;
   type: "direct" | "marketplace";
   match: string[];
+  /**
+   * Website-builder platforms (BentoBox, Popmenu, Square Online, SpotOn) host
+   * thousands of sites that have no ordering at all, and their domains show up
+   * in assets, "powered by" footers and gift-card links. For these, only a
+   * real link with ordering wording counts — not the domain appearing anywhere
+   * in the page.
+   */
+  needsOrderLink?: boolean;
 }
 
 /**
@@ -67,11 +75,11 @@ function domainRegex(domain: string): RegExp {
 const PROVIDERS: Provider[] = [
   { name: "Toast", type: "direct", match: ["toasttab.com", "toast.site"] },
   { name: "ChowNow", type: "direct", match: ["chownow.com"] },
-  { name: "Square", type: "direct", match: ["square.site", "squareup.com"] },
+  { name: "Square", type: "direct", match: ["square.site", "squareup.com"], needsOrderLink: true },
   { name: "Olo", type: "direct", match: ["olo.com"] },
-  { name: "Popmenu", type: "direct", match: ["popmenu.com"] },
-  { name: "BentoBox", type: "direct", match: ["getbento.com"] },
-  { name: "SpotOn", type: "direct", match: ["spoton.com"] },
+  { name: "Popmenu", type: "direct", match: ["popmenu.com"], needsOrderLink: true },
+  { name: "BentoBox", type: "direct", match: ["getbento.com"], needsOrderLink: true },
+  { name: "SpotOn", type: "direct", match: ["spoton.com"], needsOrderLink: true },
   { name: "Menufy", type: "direct", match: ["menufy.com"] },
   { name: "Clover", type: "direct", match: ["clover.com"] },
   { name: "Flipdish", type: "direct", match: ["flipdish.com"] },
@@ -103,6 +111,8 @@ export interface CrawlScan {
   providers?: DetectedProvider[];
   /** How many pages were fetched (homepage + subpages). */
   pagesCrawled?: number;
+  /** Categories this crawl could not judge, with a plain-English reason. */
+  unmeasured?: Partial<Record<CategoryKey, string>>;
 }
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -227,8 +237,21 @@ function isOwnOrderPath(href: string, base: string): boolean {
     const target = new URL(href, base);
     const site = new URL(base);
     const bare = (h: string) => h.replace(/^www\./i, "").toLowerCase();
-    if (bare(target.hostname) !== bare(site.hostname)) return false;
-    return /^\/order(-online)?\/?$/i.test(target.pathname);
+    const targetHost = bare(target.hostname);
+    const siteHost = bare(site.hostname);
+    // order.example.com / orders.example.com / ordering.example.com
+    if (
+      targetHost !== siteHost &&
+      targetHost.endsWith(`.${siteHost}`) &&
+      /^(order|orders|ordering|online-order|eat)\./.test(targetHost)
+    ) {
+      return true;
+    }
+    if (targetHost !== siteHost) return false;
+    // /order, /order-online, /order-now, /ordering, /order/build ...
+    return /^\/(order(s|ing)?(-online|-now|-pickup|-delivery)?)(\/|$)/i.test(
+      target.pathname,
+    );
   } catch {
     return false;
   }
@@ -277,21 +300,46 @@ function analyze(
 
   // If the homepage is essentially empty (likely a client-rendered SPA shell),
   // don't score it — return no signal so the engine falls back.
-  if (bodyText.length < 200 && links.length < 3) {
-    return unavailable("Page had too little server-rendered content to analyze");
+  // Sites built with JavaScript (Wix/Squarespace-style apps, React shells)
+  // return an almost-empty page to a plain fetch: a handful of links, no photos,
+  // little text. Scoring that as "no order button, no photos, no menu" would be
+  // wrong, so treat it as unreadable and let the report say so.
+  const shellImages = $("img").length;
+  if (
+    (bodyText.length < 200 && links.length < 3) ||
+    (links.length < 6 && shellImages < 2 && bodyText.length < 1500)
+  ) {
+    return unavailable(
+      "Page had too little server-rendered content to analyze (built with JavaScript)",
+    );
   }
 
   // --- Ordering providers -------------------------------------------------
   // A provider is detected if any of its domains appears in a link href or
   // anywhere in the page HTML (widgets often inject an iframe/script).
   const detected: DetectedProvider[] = [];
+  const orderWording = /order|pickup|pick-up|takeout|take-out|delivery|checkout/;
   for (const p of PROVIDERS) {
     const hit = p.match.some((d) => {
       const re = domainRegex(d);
+      if (p.needsOrderLink) {
+        return links.some(
+          (l) => re.test(l.href) && (orderWording.test(l.href) || orderWording.test(l.text)),
+        );
+      }
       return links.some((l) => re.test(l.href)) || re.test(allHtmlLower);
     });
     if (hit) detected.push({ name: p.name, type: p.type });
   }
+  // A website-builder platform (BentoBox, Popmenu, ...) is on the page, but no
+  // ordering link is in the HTML we can see. These platforms add their order
+  // buttons with JavaScript, so we can't tell whether ordering exists.
+  const builderPlatforms = PROVIDERS.filter(
+    (p) =>
+      p.needsOrderLink &&
+      !detected.some((d) => d.name === p.name) &&
+      p.match.some((d) => domainRegex(d).test(allHtmlLower)),
+  ).map((p) => p.name);
   const directProviders = detected.filter((p) => p.type === "direct");
   const marketplaceProviders = detected.filter((p) => p.type === "marketplace");
 
@@ -303,7 +351,7 @@ function analyze(
     $('a[href^="tel:"]').length > 0 || /\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/.test(bodyText);
   const hasMenu = linkMatches(/\bmenu\b/);
   const hasReservation = linkMatches(
-    /reserv|opentable|resy|tock|book\s*(a\s*)?table/,
+    /\breservations?\b|\breserve\b|opentable\.|resy\.com|exploretock\.com|\btock\b|sevenrooms\.|book\s*(a\s*)?table/,
   );
 
   // Direct ordering: a known direct provider, or a self-hosted /order path.
@@ -312,8 +360,10 @@ function analyze(
   const marketplaceOrder = marketplaceProviders.length > 0;
 
   const hasEmailInput = $('input[type="email"]').length > 0;
+  // Requires newsletter-style wording. A bare "sign up" / "subscribe" also
+  // appears on account, delivery-app and gift-card links, so it isn't enough.
   const hasSignupContext =
-    /newsletter|sign\s*up|subscribe|mailing list|join (our )?(list|club|email)|stay in the loop/.test(
+    /newsletter|mailing list|email list|email updates|join (our )?(list|club|email|vip)|stay in the loop|(sign\s*up|subscribe) (for|to) (our |the )?(news|email|updates|offers|specials|deals|rewards)/.test(
       bodyText.toLowerCase(),
     );
   const hasEsp = /mailchimp|klaviyo|constantcontact|list-manage|mc-embedded/.test(
@@ -358,12 +408,18 @@ function analyze(
       (hasSchema ? 0.15 : 0),
   );
 
+  const orderingUnknown =
+    !directOrder &&
+    !marketplaceOrder &&
+    !hasOrderCta &&
+    builderPlatforms.length > 0;
+
   const signals: ScannerSignals = {
     conversion,
-    online_ordering: onlineOrdering,
     retention_crm: retention,
     brand_content: brand,
   };
+  if (!orderingUnknown) signals.online_ordering = onlineOrdering;
 
   const directLabel = directProviders.length
     ? `Direct: ${directProviders.map((p) => p.name).join(", ")}`
@@ -397,12 +453,23 @@ function analyze(
 
   void websiteUrl;
 
+  let unmeasured: CrawlScan["unmeasured"];
+  if (orderingUnknown) {
+    delete findings.online_ordering;
+    unmeasured = {
+      online_ordering: `This site is built on ${builderPlatforms.join(
+        " / ",
+      )}, which adds its order buttons with JavaScript, so a basic scan can't tell whether online ordering is set up.`,
+    };
+  }
+
   return {
     signals,
     findings,
     source: "crawl",
     providers: detected,
     pagesCrawled: 1 + subHtmls.length,
+    unmeasured,
   };
 }
 

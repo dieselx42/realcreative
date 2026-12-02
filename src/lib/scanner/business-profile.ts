@@ -214,8 +214,49 @@ export async function runBusinessProfileScan(
   const fallback = await trySearchListings(context, auth, timeoutMs, panel.query);
   if (fallback.source === "dataforseo") return fallback;
 
-  // Neither worked — return whichever carries the more useful diagnostic.
-  return fallback.query?.candidatesConsidered != null ? fallback : panel;
+  // Step 3: the name search found nothing usable. Try the restaurant's own
+  // website domain (a very reliable key when Google lists the site), then a
+  // shortened name ("Chef Creole Seafood Restaurant" -> "Chef Creole").
+  const attempts: ListingSearchVariant[] = [];
+  if (hostOf(context.websiteUrl)) attempts.push({ kind: "domain" });
+  const shortTitle = shortenTitle(
+    stripCityFromName(context.businessName ?? "", context.city),
+  );
+  if (
+    shortTitle &&
+    shortTitle.toLowerCase() !==
+      stripCityFromName(context.businessName ?? "", context.city).toLowerCase()
+  ) {
+    attempts.push({ kind: "title", title: shortTitle });
+  }
+  let last = fallback;
+  for (const variant of attempts) {
+    const retry = await trySearchListings(
+      context,
+      auth,
+      timeoutMs,
+      panel.query,
+      variant,
+    );
+    if (retry.source === "dataforseo") return retry;
+    if (retry.query?.candidatesConsidered != null) last = retry;
+  }
+
+  // Nothing worked — return whichever carries the more useful diagnostic.
+  return last.query?.candidatesConsidered != null ? last : panel;
+}
+
+type ListingSearchVariant =
+  | { kind: "title"; title?: string }
+  | { kind: "domain" };
+
+/** Keep the distinctive first words of a long name. */
+function shortenTitle(name: string): string {
+  const words = name
+    .split(/\s+/)
+    .filter((w) => w && !NAME_STOPWORDS.has(w.toLowerCase().replace(/[^a-z0-9]/g, "")));
+  if (words.length === 0) return "";
+  return words.slice(0, 2).join(" ");
 }
 
 // --- Step 1: my_business_info (single Google panel) ------------------------
@@ -324,16 +365,23 @@ async function trySearchListings(
   auth: string,
   timeoutMs: number,
   priorQuery?: BusinessProfileQuery,
+  variant: ListingSearchVariant = { kind: "title" },
 ): Promise<BusinessProfileScan> {
-  const title = stripCityFromName(context.businessName ?? "", context.city);
+  const title =
+    (variant.kind === "title" && variant.title) ||
+    stripCityFromName(context.businessName ?? "", context.city);
+  const targetHost = hostOf(context.websiteUrl);
   const baseQuery: BusinessProfileQuery = {
-    keyword: title,
+    keyword: variant.kind === "domain" ? `domain:${targetHost}` : title,
     cityResolved: priorQuery?.cityResolved ?? false,
     locationCode: priorQuery?.locationCode,
     locationName: priorQuery?.locationName,
   };
 
-  const task: Record<string, unknown> = { title, limit: 50 };
+  const task: Record<string, unknown> =
+    variant.kind === "domain" && targetHost
+      ? { filters: ["domain", "=", targetHost], limit: 50 }
+      : { title, limit: 50 };
   // Scope to the metro when we can geocode the city — otherwise a far-away
   // business with the same name could crowd out the local one.
   const point = context.city ? await geocodeCity(context.city, timeoutMs) : null;

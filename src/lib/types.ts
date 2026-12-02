@@ -55,6 +55,13 @@ export interface CategoryScore {
   label: string;
   score: number;
   maxPoints: number;
+  /**
+   * False when no scanner could measure this category (data source down, site
+   * built with JavaScript, no Google listing found). Such a category earns no
+   * points and is left out of the total rather than being given a made-up
+   * score. Absent on results stored before this field existed (= measured).
+   */
+  measured?: boolean;
 }
 
 export interface Recommendation {
@@ -67,8 +74,11 @@ export interface Recommendation {
 
 export interface ScanResult {
   scanRequestId: string;
+  /** Out of `maxScore` (100). Scaled up from the measured categories only. */
   totalScore: number;
   maxScore: number;
+  /** Points available across the categories that were actually measured. */
+  measuredMax?: number;
   categories: CategoryScore[];
   recommendations: Recommendation[];
   generatedAt: string;
@@ -93,6 +103,8 @@ export interface CrawlFinding {
  * where each real signal came from. Extra to the core scoring types.
  */
 export interface ScanResultMeta {
+  /** Categories that could not be measured, with a plain-English reason. */
+  notMeasured?: { category: CategoryKey; reason: string }[];
   recommendations?: {
     source: "claude" | "template";
     error?: string;

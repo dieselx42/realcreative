@@ -28,6 +28,44 @@ export type GoalValue = (typeof GOAL_OPTIONS)[number]["value"];
 
 const goalValues = GOAL_OPTIONS.map((o) => o.value) as [GoalValue, ...GoalValue[]];
 
+/**
+ * Sites that are not a restaurant's own website. A scan of these would measure
+ * the platform (Facebook, DoorDash...) instead of the restaurant.
+ */
+const NOT_OWN_SITE_HOSTS = [
+  "facebook.com",
+  "fb.com",
+  "instagram.com",
+  "tiktok.com",
+  "twitter.com",
+  "x.com",
+  "linkedin.com",
+  "youtube.com",
+  "yelp.com",
+  "tripadvisor.com",
+  "doordash.com",
+  "ubereats.com",
+  "grubhub.com",
+  "postmates.com",
+  "seamless.com",
+  "opentable.com",
+  "resy.com",
+  "linktr.ee",
+  "linktree.com",
+  "google.com",
+  "goo.gl",
+  "g.page",
+];
+
+function isOwnSiteCandidate(value: string): boolean {
+  try {
+    const host = new URL(value).hostname.replace(/^www\./i, "").toLowerCase();
+    return !NOT_OWN_SITE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  } catch {
+    return true; // the .url() check reports malformed values
+  }
+}
+
 /** Be forgiving: allow users to paste "example.com" without a scheme. */
 const websiteUrlSchema = z
   .string()
@@ -40,7 +78,11 @@ const websiteUrlSchema = z
     z
       .string()
       .url("Enter a valid website URL")
-      .refine(isPublicHttpUrl, "Enter your restaurant's public website address"),
+      .refine(isPublicHttpUrl, "Enter your restaurant's public website address")
+      .refine(
+        isOwnSiteCandidate,
+        "Please enter your restaurant's own website (not Facebook, Instagram, DoorDash, Yelp or Google). We scan the site you own.",
+      ),
   );
 
 // Accept the goal being absent in several shapes: a missing FormData field
