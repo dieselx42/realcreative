@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { runScanPipeline } from "@/lib/scan/run";
 import {
   getScanRequest,
@@ -7,6 +8,11 @@ import {
   saveScanResult,
 } from "@/lib/store";
 import { isTriggerConfigured } from "@/lib/trigger";
+import { isPublicHttpUrl } from "@/lib/url-safety";
+
+/** Fresh scans allowed per client per window (best-effort, per instance). */
+const SCANS_PER_WINDOW = 15;
+const SCAN_WINDOW_MS = 60 * 60 * 1000;
 
 /**
  * PageSpeed Insights runs a full Lighthouse audit server-side and often takes
@@ -52,6 +58,14 @@ export async function GET(
     );
   }
 
+  // The scanner fetches this URL server-side: only ever the public internet.
+  if (!isPublicHttpUrl(websiteUrl)) {
+    return NextResponse.json(
+      { error: "That doesn't look like a public website address." },
+      { status: 400 },
+    );
+  }
+
   // 1. Already-persisted result (background job finished, or a prior inline run).
   const stored = await getStoredScanResult(params.id);
   if (stored) {
@@ -72,6 +86,20 @@ export async function GET(
   }
 
   // 3. Run inline (default / fallback), persist when a database is configured.
+  // Each fresh scan spends paid API credits (DataForSEO, Claude, PageSpeed), so
+  // throttle per client. Cached/stored results above are free and never counted.
+  const limit = rateLimit(
+    `scan:${clientIp(request)}`,
+    SCANS_PER_WINDOW,
+    SCAN_WINDOW_MS,
+  );
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Too many scans. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } },
+    );
+  }
+
   const { result, meta } = await runScanPipeline({
     scanId: params.id,
     websiteUrl,

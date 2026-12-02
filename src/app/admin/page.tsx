@@ -1,14 +1,25 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { listScanRequests } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-// TODO: This admin view is intentionally unauthenticated for the MVP. Before
-//   any real deployment, gate it behind Supabase Auth (or at minimum HTTP basic
-//   auth / a shared secret) so lead data is not publicly readable.
+export const metadata: Metadata = {
+  title: "Admin · Scan requests",
+  robots: { index: false, follow: false },
+};
+
+// Access is gated by HTTP Basic auth in src/middleware.ts (ADMIN_PASSWORD).
 export default async function AdminPage() {
-  const scans = await listScanRequests();
+  let scans: Awaited<ReturnType<typeof listScanRequests>> = [];
+  let loadError: string | null = null;
+  try {
+    scans = await listScanRequests();
+  } catch (error) {
+    console.error("Admin: failed to load scan requests", error);
+    loadError = error instanceof Error ? error.message : "Unknown error";
+  }
 
   return (
     <main className="min-h-screen bg-slate-50">
@@ -24,10 +35,11 @@ export default async function AdminPage() {
       </header>
 
       <div className="container-page py-10">
-        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Placeholder admin view — not authenticated. Lock this down before
-          deploying.
-        </div>
+        {loadError ? (
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            Couldn&apos;t load scans from the database: {loadError}
+          </div>
+        ) : null}
 
         {scans.length > 0 ? (
           <div className="mb-4 flex gap-6 text-sm text-ink-soft">

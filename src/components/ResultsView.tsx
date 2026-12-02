@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { LeadCaptureForm } from "@/components/LeadCaptureForm";
 import { Logo } from "@/components/Logo";
 import { ScoreDial } from "@/components/ScoreDial";
-import { BRAND } from "@/lib/brand";
+import { BOOKING_FALLBACK_HREF, BRAND } from "@/lib/brand";
 import { GOAL_OPTIONS } from "@/lib/validation";
 import type {
   CrawlFinding,
@@ -362,6 +362,31 @@ function RevenuePanel({ data }: { data: NonNullable<ScanResultMeta["revenue"]> }
 }
 
 /**
+ * A compact JSON summary of the scan, sent with the lead so the new-lead alert
+ * email can show the score, biggest gaps and revenue opportunity. Display-only.
+ */
+function buildScanSummary(
+  result: ScanResult | null,
+  meta: ScanResultMeta | null,
+): string {
+  if (!result) return "";
+  const weakest = [...result.categories]
+    .filter((c) => c.maxPoints > 0)
+    .sort((a, b) => a.score / a.maxPoints - b.score / b.maxPoints)
+    .slice(0, 3)
+    .map((c) => ({ label: c.label, score: c.score, max: c.maxPoints }));
+  return JSON.stringify({
+    score: result.totalScore,
+    maxScore: result.maxScore,
+    weakest,
+    revenueMonthlyLow: meta?.revenue?.totalMonthlyLow,
+    revenueMonthlyHigh: meta?.revenue?.totalMonthlyHigh,
+    rank: meta?.competitors?.rank,
+    outOf: meta?.competitors?.outOf,
+  });
+}
+
+/**
  * Plays a "scanning" animation while the real scan runs, then reveals the
  * report: score, local comparison, revenue impact, category breakdown, and a
  * gated action plan (unlocked by capturing the lead's email).
@@ -697,6 +722,7 @@ export function ResultsView({
                     websiteUrl,
                     city: city ?? "",
                     goal,
+                    summary: buildScanSummary(result, meta),
                   }}
                   onUnlock={() => setUnlocked(true)}
                 />
@@ -715,10 +741,7 @@ export function ResultsView({
             report and build a prioritized plan for your restaurant.
           </p>
           <a
-            href={
-              CALENDLY_URL ??
-              "mailto:hello@restaurantgrowthscore.com?subject=Schedule%20a%20Free%20Growth%20Review"
-            }
+            href={CALENDLY_URL ?? BOOKING_FALLBACK_HREF}
             target={CALENDLY_URL ? "_blank" : undefined}
             rel={CALENDLY_URL ? "noopener noreferrer" : undefined}
             className="mt-6 inline-flex items-center justify-center rounded-lg bg-brand-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-600"

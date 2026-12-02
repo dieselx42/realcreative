@@ -42,6 +42,8 @@ export interface LeadCaptureContext {
   websiteUrl: string;
   city: string;
   goal?: string;
+  /** JSON scan summary (score, gaps, revenue) for the new-lead alert email. */
+  summary?: string;
 }
 
 /**
@@ -78,6 +80,9 @@ export function LeadCaptureForm({
         <input type="hidden" name="goal" value={context.goal} />
       ) : null}
       <input type="hidden" name="reportUrl" value={reportUrl} />
+      {context.summary ? (
+        <input type="hidden" name="scanSummary" value={context.summary} />
+      ) : null}
 
       {state.formError ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

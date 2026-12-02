@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isPublicHttpUrl } from "@/lib/url-safety";
+
 /**
  * The primary goal the owner picks on the landing quiz. Mirrors how Owner.com's
  * demo qualifies a lead, and lets the report emphasize the matching category.
@@ -34,7 +36,12 @@ const websiteUrlSchema = z
   .transform((value) =>
     /^https?:\/\//i.test(value) ? value : `https://${value}`,
   )
-  .pipe(z.string().url("Enter a valid website URL"));
+  .pipe(
+    z
+      .string()
+      .url("Enter a valid website URL")
+      .refine(isPublicHttpUrl, "Enter your restaurant's public website address"),
+  );
 
 // Accept the goal being absent in several shapes: a missing FormData field
 // reads back as `null` (the goal quiz is optional and its hidden input isn't

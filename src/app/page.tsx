@@ -1,5 +1,6 @@
 import { Logo } from "@/components/Logo";
 import { ScanStartForm } from "@/components/ScanStartForm";
+import { SiteFooter } from "@/components/SiteFooter";
 import { BRAND } from "@/lib/brand";
 import { SCORE_CATEGORIES } from "@/lib/scoring/categories";
 
@@ -21,9 +22,51 @@ const HERO_BENEFITS = [
   },
 ];
 
+/** schema.org markup so search engines understand what the tool is and who runs it. */
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${BRAND.url}/#website`,
+      url: BRAND.url,
+      name: BRAND.name,
+      publisher: { "@id": `${BRAND.url}/#publisher` },
+    },
+    {
+      "@type": "Organization",
+      "@id": `${BRAND.url}/#publisher`,
+      name: BRAND.parent.name,
+      legalName: BRAND.parent.legalName,
+      url: BRAND.parent.url,
+      email: BRAND.contactEmail,
+      logo: `${BRAND.url}/brand/logo-email.png`,
+    },
+    {
+      "@type": "WebApplication",
+      "@id": `${BRAND.url}/#app`,
+      name: BRAND.name,
+      url: BRAND.url,
+      description:
+        "Free restaurant website audit that scores your website, online ordering, local SEO and reputation, and benchmarks you against nearby restaurants.",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      publisher: { "@id": `${BRAND.url}/#publisher` },
+    },
+  ],
+};
+
 export default function HomePage() {
   return (
     <main className="min-h-screen">
+      <script
+        type="application/ld+json"
+        // JSON.stringify output of static, trusted data; "<" is escaped for safety.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c"),
+        }}
+      />
       <header className="border-b border-slate-200 bg-white">
         <div className="container-page flex h-16 items-center justify-between">
           <Logo compact />
@@ -57,9 +100,9 @@ export default function HomePage() {
                     {benefit.icon}
                   </span>
                   <span>
-                    <span className="font-semibold text-ink">
+                    <h3 className="font-semibold text-ink">
                       {benefit.title}
-                    </span>
+                    </h3>
                     <span className="block text-sm text-ink-muted">
                       {benefit.desc}
                     </span>
@@ -91,16 +134,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="container-page flex flex-col items-center justify-between gap-2 py-8 text-sm text-ink-muted sm:flex-row">
-          <span>
-            © {new Date().getFullYear()} {BRAND.name}
-          </span>
-          <a href="/admin" className="hover:text-ink">
-            Admin
-          </a>
-        </div>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

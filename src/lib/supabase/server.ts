@@ -13,8 +13,16 @@ function resolveSupabaseUrl(): string | undefined {
   return process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
 }
 
+/**
+ * The server-side (RLS-bypassing) key. Our `.env.example` calls it
+ * SUPABASE_SERVICE_ROLE_KEY, but Vercel's Supabase integration provisions the
+ * same key as SUPABASE_SECRET_KEY. Accept either — otherwise the app silently
+ * drops into the ephemeral file fallback on Vercel and loses leads.
+ */
 function resolveServiceRoleKey(): string | undefined {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return (
+    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
+  );
 }
 
 /**
@@ -31,7 +39,7 @@ export function createServiceSupabaseClient(): SupabaseClient {
   if (!url || !serviceRoleKey) {
     throw new Error(
       "Missing Supabase URL (NEXT_PUBLIC_SUPABASE_URL or SUPABASE_URL) or " +
-        "SUPABASE_SERVICE_ROLE_KEY. Copy .env.example to .env.local and fill " +
+        "server key (SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY). Copy .env.example to .env.local and fill " +
         "in your Supabase keys, or connect the Supabase integration in Vercel.",
     );
   }
