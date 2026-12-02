@@ -388,11 +388,21 @@ function analyze(
     .some((el) => jsonLdHasFoodType($(el).text()));
 
   // --- Scoring per category (0..1) ---------------------------------------
+  // On builder platforms that add order buttons with JavaScript we can't see
+  // whether an order button exists, so we don't penalise its absence.
+  const orderingUnknown =
+    !directOrder &&
+    !marketplaceOrder &&
+    !hasOrderCta &&
+    builderPlatforms.length > 0;
+
   const conversion = clamp01(
-    (hasOrderCta ? 0.4 : 0) +
-      (hasPhone ? 0.2 : 0) +
-      (hasMenu ? 0.2 : 0) +
-      (hasReservation ? 0.2 : 0),
+    orderingUnknown
+      ? ((hasPhone ? 0.2 : 0) + (hasMenu ? 0.2 : 0) + (hasReservation ? 0.2 : 0)) / 0.6
+      : (hasOrderCta ? 0.4 : 0) +
+          (hasPhone ? 0.2 : 0) +
+          (hasMenu ? 0.2 : 0) +
+          (hasReservation ? 0.2 : 0),
   );
 
   const onlineOrdering = clamp01(
@@ -413,12 +423,6 @@ function analyze(
       (hasSchema ? 0.15 : 0),
   );
 
-  const orderingUnknown =
-    !directOrder &&
-    !marketplaceOrder &&
-    !hasOrderCta &&
-    builderPlatforms.length > 0;
-
   const signals: ScannerSignals = {
     conversion,
     retention_crm: retention,
@@ -435,7 +439,7 @@ function analyze(
 
   const findings: Partial<Record<CategoryKey, CrawlFinding[]>> = {
     conversion: [
-      { label: "Order CTA", ok: hasOrderCta },
+      ...(orderingUnknown ? [] : [{ label: "Order CTA", ok: hasOrderCta }]),
       { label: "Phone", ok: hasPhone },
       { label: "Menu link", ok: hasMenu },
       { label: "Reservations", ok: hasReservation },
