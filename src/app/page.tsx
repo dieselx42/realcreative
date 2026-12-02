@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { JsonLd } from "@/components/JsonLd";
 import { Logo } from "@/components/Logo";
 import { ScanStartForm } from "@/components/ScanStartForm";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BRAND } from "@/lib/brand";
 import { SCORE_CATEGORIES } from "@/lib/scoring/categories";
+import { GUIDES, HOME_FAQ, faqGraph, siteGraph } from "@/lib/seo";
 
 const HERO_BENEFITS = [
   {
@@ -22,51 +27,30 @@ const HERO_BENEFITS = [
   },
 ];
 
-/** schema.org markup so search engines understand what the tool is and who runs it. */
-const STRUCTURED_DATA = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": `${BRAND.url}/#website`,
-      url: BRAND.url,
-      name: BRAND.name,
-      publisher: { "@id": `${BRAND.url}/#publisher` },
-    },
-    {
-      "@type": "Organization",
-      "@id": `${BRAND.url}/#publisher`,
-      name: BRAND.parent.name,
-      legalName: BRAND.parent.legalName,
-      url: BRAND.parent.url,
-      email: BRAND.contactEmail,
-      logo: `${BRAND.url}/brand/logo-email.png`,
-    },
-    {
-      "@type": "WebApplication",
-      "@id": `${BRAND.url}/#app`,
-      name: BRAND.name,
-      url: BRAND.url,
-      description:
-        "Free restaurant website audit that scores your website, online ordering, local SEO and reputation, and benchmarks you against nearby restaurants.",
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "Web",
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      publisher: { "@id": `${BRAND.url}/#publisher` },
-    },
-  ],
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
 };
+
+const HOW_IT_WORKS = [
+  {
+    title: "Enter your website and city",
+    desc: "Tell us your restaurant's website and where it is, so we match the right Google listing.",
+  },
+  {
+    title: "We scan your site and your listing",
+    desc: "We read your public site, run Google's mobile speed test, and look up your Google Business Profile, reviews and nearby competitors.",
+  },
+  {
+    title: "Get your score and your fixes",
+    desc: "See your score out of 100, how you rank locally, and what your biggest gaps may be costing you.",
+  },
+];
 
 export default function HomePage() {
   return (
     <main className="min-h-screen">
-      <script
-        type="application/ld+json"
-        // JSON.stringify output of static, trusted data; "<" is escaped for safety.
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c"),
-        }}
-      />
+      <JsonLd data={siteGraph()} />
+      <JsonLd data={faqGraph()} />
       <header className="border-b border-slate-200 bg-white">
         <div className="container-page flex h-16 items-center justify-between sm:h-20">
           <Logo compact />
@@ -135,6 +119,151 @@ export default function HomePage() {
                 <ScanStartForm />
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white py-16" aria-labelledby="measures-heading">
+        <div className="container-page">
+          <h2
+            id="measures-heading"
+            className="text-3xl font-extrabold tracking-tight text-ink"
+          >
+            What your Restaurant Score measures
+          </h2>
+          <p className="mt-3 max-w-2xl text-ink-soft">
+            Seven areas, 100 points. We only score what we can actually see, and
+            we tell you when something couldn&rsquo;t be measured.{" "}
+            <Link
+              href="/how-we-score"
+              className="font-medium text-brand-700 underline"
+            >
+              See exactly how it works
+            </Link>
+            .
+          </p>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {SCORE_CATEGORIES.map((c) => (
+              <li
+                key={c.key}
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-5"
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className="font-semibold text-ink">{c.label}</h3>
+                  <span className="text-sm font-semibold text-brand-700">
+                    {c.maxPoints} pts
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                  {c.description}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="bg-slate-50 py-16" aria-labelledby="how-heading">
+        <div className="container-page">
+          <h2
+            id="how-heading"
+            className="text-3xl font-extrabold tracking-tight text-ink"
+          >
+            How it works
+          </h2>
+          <ol className="mt-8 grid gap-6 md:grid-cols-3">
+            {HOW_IT_WORKS.map((step, i) => (
+              <li key={step.title} className="flex gap-4">
+                <span
+                  aria-hidden
+                  className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-brand-600 font-bold text-white"
+                >
+                  {i + 1}
+                </span>
+                <span>
+                  <h3 className="font-semibold text-ink">{step.title}</h3>
+                  <span className="mt-1 block text-sm leading-relaxed text-ink-muted">
+                    {step.desc}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-8">
+            <a href="#score" className="btn-primary">
+              Get my free score
+            </a>
+          </p>
+        </div>
+      </section>
+
+      <section className="bg-white py-16" aria-labelledby="guides-heading">
+        <div className="container-page">
+          <h2
+            id="guides-heading"
+            className="text-3xl font-extrabold tracking-tight text-ink"
+          >
+            Free guides for restaurant owners
+          </h2>
+          <p className="mt-3 max-w-2xl text-ink-soft">
+            Restaurant SEO, marketing, getting more customers and increasing
+            sales, with no signup required.
+          </p>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {GUIDES.filter((g) => g.topic !== "Tools")
+              .slice(0, 6)
+              .map((g) => (
+                <li key={g.path}>
+                  <Link
+                    href={g.path}
+                    className="block h-full rounded-2xl border border-slate-200 p-5 transition hover:border-brand-300 hover:shadow-md"
+                  >
+                    <span className="font-semibold text-ink">{g.title}</span>
+                    <span className="mt-2 block text-sm leading-relaxed text-ink-muted">
+                      {g.description}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+          </ul>
+          <p className="mt-6">
+            <Link
+              href="/guides"
+              className="font-medium text-brand-700 underline"
+            >
+              Browse all guides
+            </Link>
+          </p>
+        </div>
+      </section>
+
+      <section
+        className="bg-slate-50 py-16"
+        aria-labelledby="faq-heading"
+        id="faq"
+      >
+        <div className="container-page max-w-3xl">
+          <h2
+            id="faq-heading"
+            className="text-3xl font-extrabold tracking-tight text-ink"
+          >
+            Frequently asked questions
+          </h2>
+          <div className="mt-8 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+            {HOME_FAQ.map((item) => (
+              <details key={item.q} className="group p-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-ink">
+                  {item.q}
+                  <span
+                    aria-hidden
+                    className="text-brand-700 transition group-open:rotate-45"
+                  >
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 leading-relaxed text-ink-soft">{item.a}</p>
+              </details>
+            ))}
           </div>
         </div>
       </section>

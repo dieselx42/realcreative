@@ -3,20 +3,20 @@ import type { Metadata, Viewport } from "next";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
+const TITLE = `${BRAND.name} — Free Restaurant Website Audit`;
 const DESCRIPTION =
   "Free restaurant website audit: see your score out of 100, how you rank against nearby restaurants, and what website gaps cost you each month.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(BRAND.url),
   title: {
-    default: `${BRAND.name} — free restaurant website audit`,
+    default: TITLE,
     template: `%s | ${BRAND.name}`,
   },
   description: DESCRIPTION,
   applicationName: BRAND.name,
-  alternates: { canonical: "/" },
   openGraph: {
-    title: `${BRAND.name} — free restaurant website audit`,
+    title: TITLE,
     description:
       "See how your restaurant compares to nearby competitors and what your website gaps are costing you.",
     url: BRAND.url,
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${BRAND.name} — free restaurant website audit`,
+    title: TITLE,
     description:
       "See how your restaurant compares to nearby competitors and what your website gaps are costing you.",
   },
