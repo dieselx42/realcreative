@@ -225,6 +225,13 @@ function ScannedTargetPanel({
   );
 }
 
+/** "pizza restaurant" -> "pizza restaurants", "bakery" -> "bakeries". */
+function pluralize(label: string): string {
+  if (/s$/.test(label)) return label;
+  if (/[^aeiou]y$/.test(label)) return `${label.slice(0, -1)}ies`;
+  return `${label}s`;
+}
+
 /** How you stack up against same-category restaurants nearby — the hook. */
 function CompetitorPanel({
   data,
@@ -241,7 +248,7 @@ function CompetitorPanel({
         : { text: "in line with", tone: "text-ink" };
 
   const peerLabel = data.categoryLabel
-    ? `${data.categoryLabel.toLowerCase()}s nearby`
+    ? `${pluralize(data.categoryLabel.toLowerCase())} nearby`
     : "nearby restaurants in your category";
 
   return (
@@ -296,9 +303,9 @@ function CompetitorPanel({
           {data.competitors.map((c, i) => (
             <div
               key={`${c.name}-${i}`}
-              className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-sm last:border-b-0"
+              className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-sm last:border-b-0 sm:items-center"
             >
-              <span className="min-w-0 truncate">
+              <span className="min-w-0">
                 <span className="text-ink">{c.name}</span>
                 {c.area ? (
                   <span className="ml-2 text-xs text-ink-muted">{c.area}</span>
@@ -521,18 +528,18 @@ export function ResultsView({
   return (
     <main className="min-h-screen bg-slate-50 pb-16">
       <header className="border-b border-slate-200 bg-white print:hidden">
-        <div className="container-page flex h-16 items-center justify-between">
+        <div className="container-page flex h-16 items-center justify-between sm:h-20">
           <a href="/">
             <Logo compact />
           </a>
-          <div className="flex items-center gap-4">
-            <span className="hidden text-sm text-ink-muted sm:inline">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="hidden min-w-0 max-w-[16rem] truncate text-sm text-ink-muted lg:inline xl:max-w-sm">
               Report for {websiteUrl}
             </span>
             <button
               type="button"
               onClick={() => window.print()}
-              className="btn-secondary hidden sm:inline-flex"
+              className="btn-secondary hidden whitespace-nowrap sm:inline-flex"
             >
               Print / Save PDF
             </button>

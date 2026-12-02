@@ -16,7 +16,7 @@ export function LegalPage({
   return (
     <main className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
-        <div className="container-page flex h-16 items-center justify-between">
+        <div className="container-page flex h-16 items-center justify-between sm:h-20">
           <Link href="/" aria-label="My Restaurant Score home">
             <Logo compact />
           </Link>

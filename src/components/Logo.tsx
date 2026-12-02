@@ -6,7 +6,7 @@ import { BRAND } from "@/lib/brand";
  * `variant="dark"` uses the light-on-dark version for dark backgrounds.
  */
 export function Logo({
-  className = "h-8",
+  className,
   variant = "light",
   compact = false,
 }: {
@@ -16,6 +16,8 @@ export function Logo({
   compact?: boolean;
 }) {
   const dark = variant === "dark";
+  // The SVGs are tightly cropped, so height maps directly to the visible logo.
+  const size = className ?? (compact ? "h-9 sm:h-12" : "h-10");
   const src = compact
     ? dark
       ? "/brand/logo-compact-dark.svg"
@@ -25,7 +27,7 @@ export function Logo({
       : "/brand/logo-horizontal.svg";
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={BRAND.name} className={`w-auto ${className}`} />
+    <img src={src} alt={BRAND.name} className={`w-auto ${size}`} />
   );
 }
 

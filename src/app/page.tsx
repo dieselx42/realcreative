@@ -68,7 +68,7 @@ export default function HomePage() {
         }}
       />
       <header className="border-b border-slate-200 bg-white">
-        <div className="container-page flex h-16 items-center justify-between">
+        <div className="container-page flex h-16 items-center justify-between sm:h-20">
           <Logo compact />
           <a href="#score" className="btn-secondary hidden sm:inline-flex">
             Get my score
@@ -113,7 +113,12 @@ export default function HomePage() {
 
             <p className="mt-6 text-sm text-ink-muted">
               <span className="font-medium text-ink-soft">What we check:</span>{" "}
-              {SCORE_CATEGORIES.map((c) => c.label).join(" · ")}
+              {SCORE_CATEGORIES.map((c, i) => (
+                <span key={c.label}>
+                  {i > 0 ? " · " : ""}
+                  <span className="whitespace-nowrap">{c.label}</span>
+                </span>
+              ))}
             </p>
           </div>
 

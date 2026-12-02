@@ -115,7 +115,7 @@ function shell(opts: { preheader: string; title: string; inner: string; footerNo
   <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:${C.white};border:1px solid ${C.line};border-radius:16px;overflow:hidden;">
     <tr><td style="height:6px;line-height:6px;font-size:0;background:${C.brand};">&nbsp;</td></tr>
     <tr><td style="padding:26px 32px 4px;">
-      <a href="${BRAND.url}" style="text-decoration:none;"><img src="${logo}" width="210" alt="${escapeHtml(BRAND.name)}" style="display:block;border:0;outline:none;height:auto;max-width:210px;"></a>
+      <a href="${BRAND.url}" style="text-decoration:none;"><img src="${logo}" width="250" alt="${escapeHtml(BRAND.name)}" style="display:block;border:0;outline:none;height:auto;max-width:250px;"></a>
     </td></tr>
     ${opts.inner}
     <tr><td style="padding:22px 32px 28px;border-top:1px solid ${C.line};background:${C.panel};">

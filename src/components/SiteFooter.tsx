@@ -6,7 +6,7 @@ import { BRAND } from "@/lib/brand";
 export function SiteFooter() {
   return (
     <footer className="border-t border-slate-200 bg-white">
-      <div className="container-page flex flex-col items-center justify-between gap-2 py-8 text-sm text-ink-muted sm:flex-row">
+      <div className="container-page flex flex-col items-center justify-between gap-3 py-8 text-center text-sm text-ink-muted sm:flex-row sm:gap-2 sm:text-left">
         <span>
           © {new Date().getFullYear()} {BRAND.name} · a free tool by{" "}
           <a
