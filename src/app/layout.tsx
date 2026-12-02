@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   },
   description: DESCRIPTION,
   applicationName: BRAND.name,
+  // Google Search Console ownership (phillip@creativemindworks.com).
+  verification: { google: "cliYcU64B9yhZ6NkM-QsP__lGzOEjYGsknwGzBYRwpI" },
   openGraph: {
     title: TITLE,
     description:
