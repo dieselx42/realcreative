@@ -56,6 +56,14 @@ interface Provider {
   match: string[];
 }
 
+/**
+ * Match a provider domain only at a hostname boundary, so "olo.com" matches
+ * "order.olo.com" but not "pizzapolo.com", and "clover.com" not "fourleafclover.com".
+ */
+function domainRegex(domain: string): RegExp {
+  return new RegExp(`(?<![a-z0-9-])${domain.replace(/\./g, "\\.")}`, "i");
+}
+
 const PROVIDERS: Provider[] = [
   { name: "Toast", type: "direct", match: ["toasttab.com", "toast.site"] },
   { name: "ChowNow", type: "direct", match: ["chownow.com"] },
@@ -180,6 +188,52 @@ function findSubpageUrls($: ReturnType<typeof load>, base: string): string[] {
   return urls;
 }
 
+const FOOD_SCHEMA_TYPES = new Set([
+  "restaurant",
+  "foodestablishment",
+  "fastfoodrestaurant",
+  "cafeorcoffeeshop",
+  "barorpub",
+  "bakery",
+  "icecreamshop",
+  "brewery",
+  "winery",
+  "distillery",
+]);
+
+/** Does this JSON-LD block declare a food-business @type (anywhere in the graph)? */
+function jsonLdHasFoodType(raw: string): boolean {
+  const visit = (node: unknown): boolean => {
+    if (Array.isArray(node)) return node.some(visit);
+    if (!node || typeof node !== "object") return false;
+    const obj = node as Record<string, unknown>;
+    const types = ([] as unknown[]).concat(obj["@type"] ?? []);
+    if (types.some((t) => typeof t === "string" && FOOD_SCHEMA_TYPES.has(t.toLowerCase()))) {
+      return true;
+    }
+    return Object.values(obj).some((v) => typeof v === "object" && visit(v));
+  };
+  try {
+    return visit(JSON.parse(raw));
+  } catch {
+    // Malformed JSON-LD: fall back to a strict @type pattern.
+    return /"@type"\s*:\s*"(restaurant|foodestablishment)"/i.test(raw);
+  }
+}
+
+/** A link to this site's own /order or /order-online page (not a third party's). */
+function isOwnOrderPath(href: string, base: string): boolean {
+  try {
+    const target = new URL(href, base);
+    const site = new URL(base);
+    const bare = (h: string) => h.replace(/^www\./i, "").toLowerCase();
+    if (bare(target.hostname) !== bare(site.hostname)) return false;
+    return /^\/order(-online)?\/?$/i.test(target.pathname);
+  } catch {
+    return false;
+  }
+}
+
 function unavailable(error: string): CrawlScan {
   return { signals: {}, findings: {}, source: "unavailable", error };
 }
@@ -217,8 +271,6 @@ function analyze(
   ];
   const linkMatches = (re: RegExp) =>
     links.some((l) => re.test(l.href) || re.test(l.text));
-  const hrefIncludes = (needle: string) =>
-    links.some((l) => l.href.includes(needle));
 
   const bodyText = $("body").text().replace(/\s+/g, " ").trim();
   const lowerHtml = homeHtml.toLowerCase();
@@ -234,9 +286,10 @@ function analyze(
   // anywhere in the page HTML (widgets often inject an iframe/script).
   const detected: DetectedProvider[] = [];
   for (const p of PROVIDERS) {
-    const hit = p.match.some(
-      (d) => hrefIncludes(d) || allHtmlLower.includes(d),
-    );
+    const hit = p.match.some((d) => {
+      const re = domainRegex(d);
+      return links.some((l) => re.test(l.href)) || re.test(allHtmlLower);
+    });
     if (hit) detected.push({ name: p.name, type: p.type });
   }
   const directProviders = detected.filter((p) => p.type === "direct");
@@ -254,7 +307,7 @@ function analyze(
   );
 
   // Direct ordering: a known direct provider, or a self-hosted /order path.
-  const hasOrderPath = linkMatches(/\/order(-online)?\/?($|\?)/);
+  const hasOrderPath = links.some((l) => isOwnOrderPath(l.href, websiteUrl));
   const directOrder = directProviders.length > 0 || hasOrderPath;
   const marketplaceOrder = marketplaceProviders.length > 0;
 
@@ -275,14 +328,9 @@ function analyze(
     ($('meta[name="description"]').attr("content") ?? "").trim().length > 0;
   const hasOgImage = $('meta[property="og:image"]').length > 0;
   const hasSocial = linkMatches(/instagram\.com|facebook\.com|tiktok\.com/);
-  const hasSchema = (() => {
-    const blocks = $('script[type="application/ld+json"]')
-      .toArray()
-      .map((el) => $(el).text().toLowerCase());
-    return blocks.some(
-      (b) => b.includes("restaurant") || b.includes("foodestablishment"),
-    );
-  })();
+  const hasSchema = $('script[type="application/ld+json"]')
+    .toArray()
+    .some((el) => jsonLdHasFoodType($(el).text()));
 
   // --- Scoring per category (0..1) ---------------------------------------
   const conversion = clamp01(

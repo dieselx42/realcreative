@@ -110,8 +110,11 @@ export function computeRevenueImpact(input: RevenueInput): RevenueImpact {
       label: "Repeat orders you're not capturing",
       monthlyLow: round(low),
       monthlyHigh: round(high),
-      basis:
-        "With no email/SMS capture or loyalty program, one-time diners don't come back on their own.",
+      basis: !input.hasEmailCapture && !input.hasLoyalty
+        ? "With no email/SMS capture or loyalty program, one-time diners don't come back on their own."
+        : !input.hasEmailCapture
+          ? "You have a rewards program but no email/SMS capture to bring guests back between visits."
+          : "You capture guest emails, but with no loyalty or rewards program there's little reason for them to come back sooner.",
     });
   }
 

@@ -107,6 +107,22 @@ export async function GET(
     city,
   });
 
+  // If neither the crawler nor PageSpeed could load the site, every website
+  // category would be a placeholder. Don't present that as a real score (and
+  // don't store it): most often the address is mistyped or the site is down.
+  if (
+    meta.crawl?.source === "unavailable" &&
+    meta.performance?.source === "unavailable"
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "We couldn't load that website. Please double-check the address and try again.",
+      },
+      { status: 422 },
+    );
+  }
+
   try {
     await saveScanResult(params.id, { result, meta });
   } catch (error) {

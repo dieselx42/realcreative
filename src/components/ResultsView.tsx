@@ -409,12 +409,14 @@ export function ResultsView({
   const [result, setResult] = useState<ScanResult | null>(null);
   const [meta, setMeta] = useState<ScanResultMeta | null>(null);
   const [failed, setFailed] = useState(false);
+  const [failMessage, setFailMessage] = useState<string | undefined>();
   const [attempt, setAttempt] = useState(0);
   const [unlocked, setUnlocked] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setFailed(false);
+    setFailMessage(undefined);
     const query = new URLSearchParams({ u: websiteUrl });
     if (businessName) query.set("n", businessName);
     if (city) query.set("c", city);
@@ -426,7 +428,19 @@ export function ResultsView({
       try {
         const res = await fetch(`/api/scan/${scanId}?${query.toString()}`);
         if (!res.ok && res.status !== 202) {
-          throw new Error(`Scan failed (${res.status})`);
+          // Surface the server's reason (unreachable site, rate limit, …) when given.
+          let message: string | undefined;
+          try {
+            const body = (await res.json()) as { error?: unknown };
+            if (typeof body.error === "string") message = body.error;
+          } catch {
+            /* non-JSON error body */
+          }
+          if (!cancelled) {
+            setFailMessage(message);
+            setFailed(true);
+          }
+          return;
         }
         const data = (await res.json()) as ScanApiResponse & { status?: string };
         if (cancelled) return;
@@ -470,7 +484,7 @@ export function ResultsView({
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-lg">
           <h1 className="text-lg font-bold text-ink">Scan didn&apos;t finish</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            We couldn&apos;t score {websiteUrl} just now.
+            {failMessage ?? <>We couldn&apos;t score {websiteUrl} just now.</>}
           </p>
           <button
             type="button"
@@ -678,7 +692,7 @@ export function ResultsView({
             <ol className="mt-4 space-y-3">
               {topRecommendations.map((rec) => (
                 <li
-                  key={rec.category}
+                  key={`${rec.category}-${rec.priority}`}
                   className="flex gap-4 rounded-xl border border-slate-200 bg-white p-4"
                 >
                   <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">
@@ -700,7 +714,7 @@ export function ResultsView({
                 >
                   {topRecommendations.slice(0, 3).map((rec, i) => (
                     <div
-                      key={rec.category}
+                      key={`${rec.category}-${rec.priority}`}
                       className={`rounded-lg border border-slate-200 bg-slate-50 p-3 ${
                         i === 0 ? "" : "blur-sm"
                       }`}
