@@ -20,6 +20,8 @@ export interface SitePage {
   /** ISO dates, used for Article markup and sitemap lastModified. */
   published: string;
   updated: string;
+  /** Set to false to keep a page out of the footer link list (the hub still lists it). */
+  inFooter?: boolean;
 }
 
 export const TOPIC_INFO: Record<GuideTopic, { name: string; blurb: string }> = {
@@ -107,6 +109,61 @@ export const GUIDES: readonly SitePage[] = [
       "See what delivery-app commissions cost your restaurant each year, and what you could keep by moving regulars to direct online ordering. Free calculator.",
     published: DATE,
     updated: DATE,
+  },
+  {
+    path: "/google-business-profile-for-restaurants",
+    title: "Google Business Profile for Restaurants",
+    label: "Google Business Profile for restaurants",
+    topic: "SEO",
+    description:
+      "A step-by-step Google Business Profile checklist for restaurants: categories, hours, menu and order links, photos, attributes and the mistakes that get listings suspended.",
+    published: DATE,
+    updated: DATE,
+    inFooter: false,
+  },
+  {
+    path: "/get-more-google-reviews-for-restaurants",
+    title: "Get More Google Reviews for Your Restaurant",
+    label: "Get more Google reviews",
+    topic: "Marketing",
+    description:
+      "How to ask restaurant guests for Google reviews the right way, what Google's rules allow, and how to reply to praise and complaints.",
+    published: DATE,
+    updated: DATE,
+    inFooter: false,
+  },
+  {
+    path: "/restaurant-menu-seo",
+    title: "Restaurant Menu SEO: HTML vs. PDF Menus",
+    label: "Restaurant menu SEO",
+    topic: "SEO",
+    description:
+      "Should your restaurant menu be HTML or a PDF? How to build a menu page that loads fast, gets found for dishes, and works on every phone, with a structured-data example.",
+    published: DATE,
+    updated: DATE,
+    inFooter: false,
+  },
+  {
+    path: "/restaurant-website-speed",
+    title: "Restaurant Website Speed and Core Web Vitals",
+    label: "Restaurant website speed",
+    topic: "SEO",
+    description:
+      "Why slow restaurant websites lose orders, what Core Web Vitals measure, and the fixes that matter most: images, video, widgets, fonts and hosting.",
+    published: DATE,
+    updated: DATE,
+    inFooter: false,
+  },
+  {
+    path: "/restaurant-marketing-miami",
+    title: "Restaurant Marketing in Miami: A Local Guide",
+    label: "Restaurant marketing in Miami",
+    topic: "Traffic",
+    description:
+      "How Miami restaurants get found: neighborhood search, English and Spanish queries, visitors using maps, seasonal peaks, hurricane-season hours and local press.",
+    published: DATE,
+    updated: DATE,
+    inFooter: false,
   },
   {
     path: "/how-we-score",

@@ -14,7 +14,7 @@ export function SiteFooter() {
         <Link href="/guides" className="hover:text-ink">
           All guides
         </Link>
-        {GUIDES.map((g) => (
+        {GUIDES.filter((g) => g.inFooter !== false).map((g) => (
           <Link key={g.path} href={g.path} className="hover:text-ink">
             {g.label}
           </Link>

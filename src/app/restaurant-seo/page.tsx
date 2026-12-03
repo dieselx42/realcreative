@@ -95,6 +95,13 @@ export default function RestaurantSeoPage() {
           takeout and accessibility, and post updates about specials and events.
         </li>
       </ul>
+      <p>
+        For the full walkthrough, see our{" "}
+        <Link href="/google-business-profile-for-restaurants">
+          Google Business Profile checklist
+        </Link>
+        .
+      </p>
 
       <h2>Step 2: Make your website say what you are</h2>
       <p>
@@ -133,6 +140,11 @@ export default function RestaurantSeoPage() {
           which helps image search and accessibility.
         </li>
       </ul>
+      <p>
+        Go deeper on the two biggest wins:{" "}
+        <Link href="/restaurant-menu-seo">building a menu page that gets found</Link>{" "}
+        and <Link href="/restaurant-website-speed">making your site fast</Link>.
+      </p>
 
       <h2>Step 3: Add structured data</h2>
       <p>
@@ -174,6 +186,13 @@ export default function RestaurantSeoPage() {
           operations fix, not a marketing one.
         </li>
       </ul>
+      <p>
+        More on what Google allows and what to say in replies:{" "}
+        <Link href="/get-more-google-reviews-for-restaurants">
+          how to get more Google reviews
+        </Link>
+        .
+      </p>
 
       <h2>Step 5: Keep your listings consistent</h2>
       <p>
@@ -240,6 +259,10 @@ export default function RestaurantSeoPage() {
         , then read{" "}
         <Link href="/get-more-restaurant-customers">
           how to get more restaurant customers
+        </Link>
+        . Based in South Florida? Read{" "}
+        <Link href="/restaurant-marketing-miami">
+          restaurant marketing in Miami
         </Link>
         .
       </p>
