@@ -131,7 +131,7 @@ export default function IncreaseSalesPage() {
       <p>
         Curious which of these your website is holding back? Get your{" "}
         <Link href="/#score">free Restaurant Score</Link> to see where the
-        biggest gaps are and what they may be costing you.
+        biggest gaps are and which fixes to make first.
       </p>
     </ContentPage>
   );

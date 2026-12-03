@@ -133,13 +133,17 @@ export default function HowWeScorePage() {
         </li>
       </ul>
 
-      <h2>About the revenue estimate</h2>
+      <h2>About the delivery-commission calculator</h2>
       <p>
-        The &ldquo;what these gaps may be costing you&rdquo; figure is a rough,
-        directional estimate. It uses your Google review count as a stand-in
-        for order volume and applies typical ticket sizes and commission rates.
-        The assumptions are shown in your report. Your real numbers will
-        differ.
+        We don&rsquo;t estimate your revenue, because we can&rsquo;t see your
+        sales. If your site only offers ordering through delivery apps, your
+        report includes a calculator instead. You enter your own monthly
+        delivery-app sales, and it multiplies them by a typical commission
+        range of 15% to 30% (delivery apps publish tiers in about that range)
+        to show what you may be paying. It also shows what you would keep if a
+        fifth of those orders moved to your own ordering, after about 3% in
+        card fees. The inputs and the math are shown right under the numbers,
+        and nothing is shown until you enter your own figure.
       </p>
 
       <p>

@@ -44,7 +44,7 @@ export interface LeadCaptureContext {
   goal?: string;
   /** Signed pass from the landing form; the server requires it to save a lead. */
   scanPass?: string;
-  /** JSON scan summary (score, gaps, revenue) for the new-lead alert email. */
+  /** JSON scan summary (score, gaps) used only if the server cannot load the saved scan. */
   summary?: string;
 }
 

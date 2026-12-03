@@ -150,24 +150,6 @@ export interface ScanResultMeta {
     standing?: "above" | "at" | "below";
     categoryLabel?: string;
   };
-  revenue?: {
-    opportunities: {
-      key: string;
-      label: string;
-      monthlyLow: number;
-      monthlyHigh: number;
-      basis: string;
-    }[];
-    totalMonthlyLow: number;
-    totalMonthlyHigh: number;
-    annualLow: number;
-    annualHigh: number;
-    assumptions: {
-      avgTicket: number;
-      estMonthlyOrders: number;
-      commissionRate: number;
-    };
-  };
 }
 
 /** The full /api/scan response: the scored result plus diagnostic meta. */

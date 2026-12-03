@@ -17,8 +17,8 @@ const HERO_BENEFITS = [
   },
   {
     icon: "💸",
-    title: "See what the gaps are costing you",
-    desc: "An estimate of the monthly revenue you're leaving on the table.",
+    title: "See what delivery apps cost you",
+    desc: "Enter your own delivery-app sales to see the commissions you pay, and what you'd keep by moving orders direct.",
   },
   {
     icon: "✅",
@@ -42,7 +42,7 @@ const HOW_IT_WORKS = [
   },
   {
     title: "Get your score and your fixes",
-    desc: "See your score out of 100, how you rank locally, and what your biggest gaps may be costing you.",
+    desc: "See your score out of 100, how you rank locally, your strongest and weakest areas, and the fixes that matter most.",
   },
 ];
 

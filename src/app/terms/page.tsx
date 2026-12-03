@@ -24,13 +24,13 @@ export default function TermsPage() {
       <p>
         The Service is a free tool that analyzes a restaurant&rsquo;s public online
         presence and produces a score, a comparison with nearby restaurants,
-        revenue estimates and recommendations. Results come from automated checks
+        and recommendations. Results come from automated checks
         of public data and from assumptions we state in the report.
       </p>
 
       <h2>Scores and estimates are not guarantees</h2>
       <p>
-        Scores, benchmarks, revenue figures and recommendations are informational
+        Scores, benchmarks, calculator outputs and recommendations are informational
         estimates. They may be incomplete or inaccurate, and we do not promise any
         particular business result from acting on them. Your actual results will
         depend on many factors outside our control.

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: TITLE,
     description:
-      "See how your restaurant compares to nearby competitors and what your website gaps are costing you.",
+      "See how your restaurant compares to nearby competitors and which website fixes will win back the most orders.",
     url: BRAND.url,
     siteName: BRAND.name,
     type: "website",
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description:
-      "See how your restaurant compares to nearby competitors and what your website gaps are costing you.",
+      "See how your restaurant compares to nearby competitors and which website fixes will win back the most orders.",
   },
 };
 

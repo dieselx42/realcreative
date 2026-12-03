@@ -1,6 +1,8 @@
 import "server-only";
 
 import { BOOKING_FALLBACK_HREF, BRAND } from "@/lib/brand";
+import type { ReportSummary } from "@/lib/report-summary";
+import { scoreBand, type ScoreBandKey } from "@/lib/score-bands";
 
 /**
  * Transactional email via Resend. Everything here is best-effort: if
@@ -64,10 +66,6 @@ function httpUrl(value?: string | null): string | null {
   }
 }
 
-function money(n: number): string {
-  return `$${Math.round(n).toLocaleString("en-US")}`;
-}
-
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name;
 }
@@ -75,6 +73,14 @@ function firstName(name: string): string {
 function bookingHref(): string {
   return process.env.NEXT_PUBLIC_CALENDLY_URL || BOOKING_FALLBACK_HREF;
 }
+
+/** Text colors for each band, matching the labels shown on the report page. */
+const BAND_COLOR: Record<ScoreBandKey, string> = {
+  strong: C.good,
+  good: "#4d7c0f",
+  needs_work: C.warn,
+  at_risk: C.bad,
+};
 
 function scoreTone(score: number, max: number) {
   const pct = max > 0 ? (score / max) * 100 : 0;
@@ -178,10 +184,10 @@ export interface LeadAlertSummary {
   score?: number;
   maxScore?: number;
   weakest?: { label: string; score: number; max: number }[];
-  revenueMonthlyLow?: number;
-  revenueMonthlyHigh?: number;
   rank?: number;
   outOf?: number;
+  /** Short facts the scan observed, for the follow-up conversation. */
+  signals?: string[];
 }
 
 export interface LeadAlertInput {
@@ -247,13 +253,6 @@ export function buildLeadAlertEmail(input: LeadAlertInput): {
             <div style="font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${C.muted};">Sales opportunity</div>
             <div style="margin-top:6px;"><span style="display:inline-block;font-family:${FONT};font-size:13px;font-weight:700;color:${C.brandText};background:${C.brandSoft};border:1px solid ${C.brandBorder};border-radius:999px;padding:3px 12px;">${tone!.opportunity}</span></div>
             ${
-              typeof summary!.revenueMonthlyLow === "number" &&
-              typeof summary!.revenueMonthlyHigh === "number" &&
-              summary!.revenueMonthlyHigh > 0
-                ? `<div style="font-family:${FONT};font-size:13px;line-height:19px;color:${C.soft};margin-top:10px;">Est. <strong>${money(summary!.revenueMonthlyLow)}&ndash;${money(summary!.revenueMonthlyHigh)}</strong> / month left on the table</div>`
-                : ""
-            }
-            ${
               typeof summary!.rank === "number" && typeof summary!.outOf === "number"
                 ? `<div style="font-family:${FONT};font-size:13px;line-height:19px;color:${C.soft};margin-top:6px;">Ranks <strong>#${summary!.rank}</strong> of ${summary!.outOf} nearby</div>`
                 : ""
@@ -273,6 +272,21 @@ export function buildLeadAlertEmail(input: LeadAlertInput): {
         ${weakest
           .map(
             (w, i) => `<tr><td style="padding:9px 0;${i < weakest.length - 1 ? `border-bottom:1px solid ${C.line};` : ""}font-family:${FONT};font-size:14px;color:${C.ink};">${escapeHtml(w.label)}</td><td align="right" style="padding:9px 0;${i < weakest.length - 1 ? `border-bottom:1px solid ${C.line};` : ""}font-family:${FONT};font-size:14px;font-weight:700;color:${C.bad};white-space:nowrap;">${w.score}<span style="color:${C.muted};font-weight:500;"> / ${w.max}</span></td></tr>`,
+          )
+          .join("")}
+      </table>
+    </td></tr>`
+    : "";
+
+  // What the scan actually observed, as talking points for the call.
+  const signals = (summary?.signals ?? []).slice(0, 5);
+  const signalsBlock = signals.length
+    ? `<tr><td style="padding:22px 32px 0;">
+      <div style="font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${C.muted};margin-bottom:8px;">What we saw on their site &amp; listing</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        ${signals
+          .map(
+            (t, i) => `<tr><td style="padding:8px 0;${i < signals.length - 1 ? `border-bottom:1px solid ${C.line};` : ""}font-family:${FONT};font-size:14px;line-height:21px;color:${C.ink};">${escapeHtml(t)}</td></tr>`,
           )
           .join("")}
       </table>
@@ -300,6 +314,7 @@ export function buildLeadAlertEmail(input: LeadAlertInput): {
       </table>
     </td></tr>
     ${weakestBlock}
+    ${signalsBlock}
     <tr><td style="padding:26px 32px 4px;">
       ${button(replyHref, `Reply to ${firstName(input.contactName)}`, "primary")}${report ? button(report, "View their report", "secondary") : ""}
     </td></tr>
@@ -333,9 +348,6 @@ export function buildLeadAlertEmail(input: LeadAlertInput): {
     ...(hasScore
       ? [`${BRAND.scoreName}: ${summary!.score}/${summary!.maxScore} (${tone!.label}) — sales opportunity: ${tone!.opportunity}`]
       : []),
-    ...(typeof summary?.revenueMonthlyHigh === "number" && summary.revenueMonthlyHigh > 0
-      ? [`Est. revenue gap: ${money(summary.revenueMonthlyLow ?? 0)}-${money(summary.revenueMonthlyHigh)}/month`]
-      : []),
     "",
     `Name: ${input.contactName}`,
     `Email: ${input.email}`,
@@ -347,6 +359,9 @@ export function buildLeadAlertEmail(input: LeadAlertInput): {
     ...(input.goalLabel ? [`#1 goal: ${input.goalLabel}`] : []),
     ...(weakest.length
       ? ["", "Biggest gaps:", ...weakest.map((w) => `- ${w.label}: ${w.score}/${w.max}`)]
+      : []),
+    ...(signals.length
+      ? ["", "What we saw on their site & listing:", ...signals.map((t) => `- ${t}`)]
       : []),
     ...(report ? ["", `Report: ${report}`] : []),
     "",
@@ -379,6 +394,8 @@ export interface SendReportEmailInput {
   contactName?: string;
   restaurantName?: string;
   reportUrl?: string;
+  /** Built on the server from the saved scan; absent when it can't be loaded. */
+  summary?: ReportSummary;
 }
 
 export function buildReportEmail(input: SendReportEmailInput): {
@@ -389,15 +406,67 @@ export function buildReportEmail(input: SendReportEmailInput): {
   const restaurant = input.restaurantName || "your restaurant";
   const name = input.contactName ? firstName(input.contactName) : "there";
   const report = httpUrl(input.reportUrl);
-  const subject = `Your ${BRAND.scoreName} for ${restaurant}`;
   const booking = bookingHref();
+  const summary = input.summary;
+
+  const hasScore =
+    typeof summary?.score === "number" &&
+    typeof summary?.maxScore === "number" &&
+    summary.maxScore > 0;
+  const score = hasScore ? Math.round(summary!.score) : 0;
+  const max = hasScore ? Math.round(summary!.maxScore) : 0;
+  const band = hasScore ? scoreBand(Math.round((score / max) * 100)) : null;
+  const bandColor = band ? BAND_COLOR[band.key] : C.ink;
+
+  const subject = hasScore
+    ? `Your ${BRAND.scoreName} for ${restaurant}: ${score}/${max}`
+    : `Your ${BRAND.scoreName} for ${restaurant}`;
+
+  const gap = summary?.weakest?.[0];
+  const rankLine =
+    typeof summary?.rank === "number" && typeof summary?.outOf === "number"
+      ? `Ranked #${Math.round(summary.rank)} of ${Math.round(summary.outOf)} nearby on Google`
+      : null;
+
+  const scorePanel = hasScore
+    ? `<tr><td style="padding:18px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.panel};border:1px solid ${C.line};border-radius:12px;"><tr>
+        <td style="padding:16px 20px;vertical-align:middle;width:44%;">
+          <div style="font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${C.muted};">Your score</div>
+          <div style="font-family:${FONT};line-height:1;margin-top:6px;"><span style="font-size:44px;font-weight:800;color:${bandColor};">${score}</span><span style="font-size:18px;font-weight:600;color:${C.muted};"> / ${max}</span></div>
+          <div style="font-family:${FONT};font-size:13px;font-weight:700;color:${bandColor};margin-top:8px;">${escapeHtml(band!.label)}</div>
+        </td>
+        <td style="padding:16px 20px;vertical-align:middle;border-left:1px solid ${C.line};">
+          ${rankLine ? `<div style="font-family:${FONT};font-size:14px;line-height:21px;color:${C.soft};">${escapeHtml(rankLine)}</div>` : ""}
+          ${gap && gap.score / gap.max < 0.8 ? `<div style="font-family:${FONT};font-size:14px;line-height:21px;color:${C.soft};margin-top:${rankLine ? "8px" : "0"};">Biggest gap: <strong style="color:${C.ink};">${escapeHtml(gap.label)}</strong> (${gap.score}/${gap.max})</div>` : ""}
+        </td>
+      </tr></table>
+    </td></tr>`
+    : "";
+
+  const fix = summary?.topFix;
+  const fixBlock = fix
+    ? `<tr><td style="padding:14px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${C.line};border-radius:12px;"><tr><td style="padding:16px 20px;">
+        <div style="font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${C.muted};">Your #1 fix</div>
+        <div style="font-family:${FONT};font-size:16px;line-height:23px;font-weight:700;color:${C.ink};margin-top:6px;">${escapeHtml(fix.title)}</div>
+        <p style="margin:6px 0 0;font-family:${FONT};font-size:14px;line-height:22px;color:${C.soft};">${escapeHtml(fix.detail)}</p>
+      </td></tr></table>
+    </td></tr>`
+    : "";
+
+  const intro = hasScore
+    ? `Thanks for scoring <strong style="color:${C.ink};">${escapeHtml(restaurant)}</strong>. Here is where you landed. The full report has how you compare to nearby restaurants and all five prioritized fixes.`
+    : `Thanks for scoring <strong style="color:${C.ink};">${escapeHtml(restaurant)}</strong>. Your report shows how you compare to nearby restaurants and the highest-impact fixes to win back orders.`;
 
   const inner = `
     <tr><td style="padding:22px 32px 0;">
       <h1 style="margin:0;font-family:${FONT};font-size:26px;line-height:32px;font-weight:800;color:${C.ink};">Your ${escapeHtml(BRAND.scoreName)} is ready</h1>
       <p style="margin:14px 0 0;font-family:${FONT};font-size:15px;line-height:24px;color:${C.soft};">Hi ${escapeHtml(name)},</p>
-      <p style="margin:10px 0 0;font-family:${FONT};font-size:15px;line-height:24px;color:${C.soft};">Thanks for scoring <strong style="color:${C.ink};">${escapeHtml(restaurant)}</strong>. Your report shows how you compare to nearby restaurants, what the gaps may be costing you each month, and the highest-impact fixes to win back orders.</p>
+      <p style="margin:10px 0 0;font-family:${FONT};font-size:15px;line-height:24px;color:${C.soft};">${intro}</p>
     </td></tr>
+    ${scorePanel}
+    ${fixBlock}
     <tr><td style="padding:22px 32px 0;">${report ? button(report, "View your full report", "primary") : ""}</td></tr>
     <tr><td style="padding:14px 32px 0;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.brandSoft};border:1px solid ${C.brandBorder};border-radius:12px;"><tr><td style="padding:18px 20px;">
@@ -411,7 +480,9 @@ export function buildReportEmail(input: SendReportEmailInput): {
     </td></tr>`;
 
   const html = shell({
-    preheader: `Your ${BRAND.scoreName} report for ${restaurant} is ready.`,
+    preheader: hasScore
+      ? `${restaurant} scored ${score}/${max}. See your #1 fix and the full report.`
+      : `Your ${BRAND.scoreName} report for ${restaurant} is ready.`,
     title: subject,
     inner,
     footerNote: `You&rsquo;re receiving this because you requested a report on ${escapeHtml(BRAND.domain)}.`,
@@ -420,7 +491,20 @@ export function buildReportEmail(input: SendReportEmailInput): {
   const text = [
     `Hi ${name},`,
     "",
-    `Thanks for scoring ${restaurant}. Your ${BRAND.scoreName} report shows how you compare to nearby restaurants, what the gaps may be costing you, and the highest-impact fixes to win back orders.`,
+    hasScore
+      ? `Thanks for scoring ${restaurant}. Here is where you landed. The full report has how you compare to nearby restaurants and all five prioritized fixes.`
+      : `Thanks for scoring ${restaurant}. Your ${BRAND.scoreName} report shows how you compare to nearby restaurants and the highest-impact fixes to win back orders.`,
+    ...(hasScore
+      ? [
+          "",
+          `Your score: ${score}/${max} (${band!.label})`,
+          ...(rankLine ? [rankLine] : []),
+          ...(gap && gap.score / gap.max < 0.8
+            ? [`Biggest gap: ${gap.label} (${gap.score}/${gap.max})`]
+            : []),
+        ]
+      : []),
+    ...(fix ? ["", `Your #1 fix: ${fix.title}`, fix.detail] : []),
     ...(report ? ["", `View your full report: ${report}`] : []),
     "",
     `Want help acting on it? Book a free 30-minute Growth Review: ${booking}`,

@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { CommissionPanel } from "@/components/CommissionPanel";
 import { LeadCaptureForm } from "@/components/LeadCaptureForm";
 import { Logo } from "@/components/Logo";
 import { ScoreDial } from "@/components/ScoreDial";
 import { track } from "@/lib/analytics";
 import { BOOKING_FALLBACK_HREF, BRAND } from "@/lib/brand";
+import { SCORE_CATEGORIES } from "@/lib/scoring/categories";
+import { scoreBand } from "@/lib/score-bands";
 import { GOAL_OPTIONS } from "@/lib/validation";
 import type {
   CrawlFinding,
@@ -54,7 +57,6 @@ function toneClass(tone: Tone): string {
 }
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
-const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 /** Core Web Vitals from PageSpeed as color-graded chips (Google thresholds). */
 function PerformanceVitals({ metrics }: { metrics: PerformanceMetrics }) {
@@ -328,52 +330,9 @@ function CompetitorPanel({
   );
 }
 
-/** Translates the score gaps into an estimated dollar opportunity. */
-function RevenuePanel({ data }: { data: NonNullable<ScanResultMeta["revenue"]> }) {
-  if (data.opportunities.length === 0) return null;
-  return (
-    <section className="mt-8 rounded-2xl border border-brand-200 bg-brand-50 p-6 shadow-sm">
-      <h2 className="text-lg font-bold text-ink">
-        What these gaps may be costing you
-      </h2>
-      <p className="mt-2 text-3xl font-extrabold text-brand-700">
-        {money(data.totalMonthlyLow)}–{money(data.totalMonthlyHigh)}
-        <span className="text-base font-semibold text-ink-soft"> / month</span>
-      </p>
-      <p className="mt-1 text-sm text-ink-soft">
-        Roughly {money(data.annualLow)}–{money(data.annualHigh)} a year in
-        recoverable revenue.
-      </p>
-
-      <ul className="mt-4 space-y-2">
-        {data.opportunities.map((o) => (
-          <li
-            key={o.key}
-            className="rounded-xl border border-brand-100 bg-white p-3 text-sm"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-semibold text-ink">{o.label}</span>
-              <span className="flex-none font-semibold text-brand-700">
-                {money(o.monthlyLow)}–{money(o.monthlyHigh)}/mo
-              </span>
-            </div>
-            <p className="mt-1 text-ink-soft">{o.basis}</p>
-          </li>
-        ))}
-      </ul>
-
-      <p className="mt-3 text-xs text-ink-muted">
-        Estimates based on ~{data.assumptions.estMonthlyOrders.toLocaleString()}{" "}
-        online orders/mo at a {money(data.assumptions.avgTicket)} average ticket.
-        Book a review for a figure using your real numbers.
-      </p>
-    </section>
-  );
-}
-
 /**
  * A compact JSON summary of the scan, sent with the lead so the new-lead alert
- * email can show the score, biggest gaps and revenue opportunity. Display-only.
+ * email can show the score and biggest gaps. Display-only.
  */
 function buildScanSummary(
   result: ScanResult | null,
@@ -389,8 +348,6 @@ function buildScanSummary(
     score: result.totalScore,
     maxScore: result.maxScore,
     weakest,
-    revenueMonthlyLow: meta?.revenue?.totalMonthlyLow,
-    revenueMonthlyHigh: meta?.revenue?.totalMonthlyHigh,
     rank: meta?.competitors?.rank,
     outOf: meta?.competitors?.outOf,
   });
@@ -398,7 +355,8 @@ function buildScanSummary(
 
 /**
  * Plays a "scanning" animation while the real scan runs, then reveals the
- * report: score, local comparison, revenue impact, category breakdown, and a
+ * report: score, local comparison, category breakdown, a delivery-commission
+ * calculator (when relevant), and a
  * gated action plan (unlocked by capturing the lead's email).
  */
 export function ResultsView({
@@ -570,6 +528,37 @@ export function ResultsView({
   if (!result) return null;
 
   const topRecommendations = result.recommendations.slice(0, 5);
+  const categoryLabel = (key: string) =>
+    SCORE_CATEGORIES.find((c) => c.key === key)?.label;
+
+  // Delivery-app commissions apply only when the scan saw orders going to apps
+  // and none of the restaurant's own ordering.
+  const orderingFindings =
+    meta?.crawl?.source === "crawl" ? (meta.crawl.findings.online_ordering ?? []) : [];
+  const orderingMeasured =
+    result.categories.find((c) => c.key === "online_ordering")?.measured !== false;
+  const foundOrdering = (prefix: string) =>
+    orderingFindings.some((f) => f.ok && f.label.toLowerCase().startsWith(prefix));
+  const commissionPanel =
+    orderingMeasured && foundOrdering("marketplace") && !foundOrdering("direct")
+      ? {
+          marketplaces: (meta?.crawl?.providers ?? [])
+            .filter((p) => p.type === "marketplace")
+            .map((p) => p.name),
+        }
+      : null;
+
+  // Say where the score is strongest and weakest, so the owner doesn't have to
+  // work it out from seven bars.
+  const ratio = (c: { score: number; maxPoints: number }) => c.score / c.maxPoints;
+  const ranked = result.categories
+    .filter((c) => c.measured !== false && c.maxPoints > 0)
+    .sort((a, b) => ratio(b) - ratio(a));
+  const strongest = ranked[0];
+  const biggestGap = ranked[ranked.length - 1];
+  const showStrongest =
+    ranked.length >= 2 && ratio(strongest) > ratio(biggestGap);
+  const showGap = showStrongest && ratio(biggestGap) < 0.8;
 
   // When some areas couldn't be measured, say so next to the score instead of
   // letting a partial score pass as a complete one.
@@ -622,9 +611,22 @@ export function ResultsView({
             </h1>
             <p className="mt-2 max-w-xl text-ink-soft">
               A preview score based on {websiteUrl}. See how you compare to nearby
-              restaurants, what the gaps may be costing you, and the highest-impact
-              fixes to win back orders.
+              restaurants and which fixes will do the most to win back orders.
             </p>
+            {showStrongest ? (
+              <p className="mt-3 max-w-xl text-sm text-ink-soft">
+                <span className="font-semibold text-green-700">Strongest:</span>{" "}
+                {strongest.label} ({strongest.score}/{strongest.maxPoints})
+                {showGap ? (
+                  <>
+                    {" "}
+                    <span aria-hidden>&middot;</span>{" "}
+                    <span className="font-semibold text-red-700">Biggest gap:</span>{" "}
+                    {biggestGap.label} ({biggestGap.score}/{biggestGap.maxPoints})
+                  </>
+                ) : null}
+              </p>
+            ) : null}
             {partialNote ? (
               <p className="mt-3 max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 {partialNote}
@@ -648,8 +650,12 @@ export function ResultsView({
           />
         ) : null}
 
-        {/* Revenue impact */}
-        {meta?.revenue ? <RevenuePanel data={meta.revenue} /> : null}
+        {/* Delivery-app commissions: only when the scan saw orders going to apps
+            and none of the restaurant's own, and only the owner's own figure
+            produces a number. */}
+        {commissionPanel ? (
+          <CommissionPanel marketplaces={commissionPanel.marketplaces} />
+        ) : null}
 
         {/* Category scores */}
         <section className="mt-8">
@@ -663,6 +669,7 @@ export function ResultsView({
               const pct = unmeasured
                 ? 0
                 : Math.round((category.score / category.maxPoints) * 100);
+              const band = scoreBand(pct);
               const livePerf =
                 category.key === "website_performance" &&
                 meta?.performance?.source === "pagespeed"
@@ -709,18 +716,23 @@ export function ResultsView({
                         Not measured
                       </span>
                     ) : (
-                      <span className="text-sm font-semibold text-ink-soft">
-                        {category.score}
-                        <span className="text-ink-muted">
-                          /{category.maxPoints}
+                      <span className="flex flex-none items-baseline gap-2 text-sm font-semibold text-ink-soft">
+                        <span className={`text-xs ${band.textClass}`}>
+                          {band.shortLabel}
+                        </span>
+                        <span>
+                          {category.score}
+                          <span className="text-ink-muted">
+                            /{category.maxPoints}
+                          </span>
                         </span>
                       </span>
                     )}
                   </div>
                   <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full rounded-full bg-brand-500"
-                      style={{ width: `${pct}%` }}
+                      className="h-full rounded-full"
+                      style={{ width: `${pct}%`, backgroundColor: band.color }}
                     />
                   </div>
                   {unmeasured ? (
@@ -764,6 +776,9 @@ export function ResultsView({
                     {rec.priority}
                   </span>
                   <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                      {categoryLabel(rec.category)}
+                    </p>
                     <h3 className="font-semibold text-ink">{rec.title}</h3>
                     <p className="mt-1 text-sm text-ink-soft">{rec.detail}</p>
                   </div>
@@ -784,6 +799,11 @@ export function ResultsView({
                         i === 0 ? "" : "blur-sm"
                       }`}
                     >
+                      {i === 0 ? (
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                          {categoryLabel(rec.category)}
+                        </p>
+                      ) : null}
                       <h3 className="text-sm font-semibold text-ink">
                         {i === 0 ? rec.title : "•••••••••••••••••••"}
                       </h3>

@@ -17,7 +17,13 @@ import {
   isScanPassEnforced,
   verifyScanPass,
 } from "@/lib/scan-pass";
-import { attachLeadToScan, getScanRequest, logScan } from "@/lib/store";
+import { summarizeStored } from "@/lib/report-summary";
+import {
+  attachLeadToScan,
+  getScanRequest,
+  getStoredScanResult,
+  logScan,
+} from "@/lib/store";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { verifyTurnstile } from "@/lib/turnstile";
 import {
@@ -140,8 +146,6 @@ const summarySchema = z.object({
     )
     .max(3)
     .optional(),
-  revenueMonthlyLow: z.number().min(0).max(1e9).optional(),
-  revenueMonthlyHigh: z.number().min(0).max(1e9).optional(),
   rank: z.number().int().min(1).max(1000).optional(),
   outOf: z.number().int().min(1).max(1000).optional(),
 });
@@ -249,6 +253,19 @@ export async function captureLead(
   const goalLabel =
     GOAL_OPTIONS.find((o) => o.value === parsed.data.goal)?.label ?? null;
 
+  // Build the emails' scan summary on the server from the saved result, not
+  // from anything the browser sent. The browser-supplied summary is only a
+  // fallback for the team alert if the saved result can't be loaded.
+  let serverSummary: ReturnType<typeof summarizeStored> | undefined;
+  if (scanId) {
+    try {
+      const stored = await getStoredScanResult(scanId);
+      if (stored) serverSummary = summarizeStored(stored);
+    } catch (error) {
+      console.warn("Could not load the saved scan for the emails", error);
+    }
+  }
+
   const [alertResult, reportResult] = await Promise.allSettled([
     sendLeadAlertEmail({
       contactName: parsed.data.contactName,
@@ -261,7 +278,7 @@ export async function captureLead(
       goalLabel,
       reportUrl,
       scanId,
-      summary: parseSummary(formData.get("scanSummary")),
+      summary: serverSummary ?? parseSummary(formData.get("scanSummary")),
       savedToDatabase,
     }),
     sendReportEmail({
@@ -269,6 +286,7 @@ export async function captureLead(
       contactName: parsed.data.contactName,
       restaurantName: parsed.data.restaurantName,
       reportUrl,
+      summary: serverSummary,
     }),
   ]);
 

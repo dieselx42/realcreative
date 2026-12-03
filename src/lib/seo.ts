@@ -240,7 +240,7 @@ export const HOME_FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: "What does the audit check?",
-    a: "We load your public homepage and up to two menu or order pages, run Google's mobile speed test, and look up your Google Business Profile, reviews and nearby competitors. Then we score seven areas and estimate what the biggest gaps may be costing you.",
+    a: "We load your public homepage and up to two menu or order pages, run Google's mobile speed test, and look up your Google Business Profile, reviews and nearby competitors. Then we score seven areas and show you your biggest gaps and the fixes that matter most.",
   },
   {
     q: "How is the score calculated?",
@@ -251,8 +251,8 @@ export const HOME_FAQ: readonly { q: string; a: string }[] = [
     a: "We only score what we can actually see. If your site builds its pages with JavaScript, if Google's speed test times out, or if we can't match your Google listing, we mark that area “Not measured” and base your score on the rest instead of guessing.",
   },
   {
-    q: "How accurate is the revenue estimate?",
-    a: "It is a rough, directional estimate, not a forecast. We use your Google review count as a stand-in for order volume, apply typical ticket sizes and commission rates, and show the assumptions. Your real numbers will differ, which is why we offer a free growth review that works from your actual data.",
+    q: "Does the report estimate my revenue?",
+    a: "No. We can't see your sales, so we don't guess them. If we find you take orders only through delivery apps, the report includes a calculator where you enter your own monthly delivery-app sales and it shows the commissions that implies, using a typical 15% to 30% range. The number comes from your input, not from us.",
   },
   {
     q: "Do I need online ordering to score well?",

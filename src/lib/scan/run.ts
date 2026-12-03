@@ -10,23 +10,9 @@ import { runCrawlScan } from "@/lib/scanner/crawl";
 import { runPerformanceScan } from "@/lib/scanner/performance";
 import { runReviewsInsights, type ReviewsInsights } from "@/lib/scanner/reviews";
 import { generateScanResult } from "@/lib/scoring/engine";
-import { computeRevenueImpact } from "@/lib/scoring/revenue";
 import type { CategoryKey } from "@/lib/scoring/categories";
 import type { ScannerSignals } from "@/lib/scanner/types";
 import type { CrawlFinding, ScanResult, ScanResultMeta } from "@/lib/types";
-
-/** Read whether a labelled crawl finding was detected (ok), by category + label prefix. */
-function findingOk(
-  findings: Partial<Record<CategoryKey, CrawlFinding[]>>,
-  category: CategoryKey,
-  labelStartsWith: string,
-): boolean {
-  const list = findings[category] ?? [];
-  const match = list.find((f) =>
-    f.label.toLowerCase().startsWith(labelStartsWith.toLowerCase()),
-  );
-  return Boolean(match?.ok);
-}
 
 /**
  * The full scan pipeline, extracted so it can run in two places:
@@ -48,13 +34,6 @@ export interface ScanPipelineInput {
 export interface ScanPipelineOutput {
   result: ScanResult;
   meta: ScanResultMeta;
-}
-
-function isMeasured(
-  categories: { key: CategoryKey; measured?: boolean }[],
-  key: CategoryKey,
-): boolean {
-  return categories.find((c) => c.key === key)?.measured !== false;
 }
 
 const WEBSITE_CATEGORIES: CategoryKey[] = [
@@ -171,18 +150,6 @@ export async function runScanPipeline(
     }
   }
 
-  // Revenue framing is a pure calc from what the scanners already found.
-  const revenue = computeRevenueImpact({
-    reviews: business.metrics.reviews,
-    hasDirectOrdering: findingOk(crawl.findings, "online_ordering", "Direct"),
-    hasMarketplace: findingOk(crawl.findings, "online_ordering", "Marketplace"),
-    hasEmailCapture: findingOk(crawl.findings, "retention_crm", "Email"),
-    hasLoyalty: findingOk(crawl.findings, "retention_crm", "Loyalty"),
-    lcpMs: performance.metrics.lcpMs,
-    orderingMeasured: isMeasured(result.categories, "online_ordering"),
-    retentionMeasured: isMeasured(result.categories, "retention_crm"),
-  });
-
   let recommendationSource: "claude" | "template" = "template";
   let recommendationError: string | undefined;
   if (isAiRecommendationsConfigured()) {
@@ -228,15 +195,6 @@ export async function runScanPipeline(
                 standing: competitor.standing,
               }
             : undefined,
-        estimatedRevenueOpportunity: {
-          monthlyLow: revenue.totalMonthlyLow,
-          monthlyHigh: revenue.totalMonthlyHigh,
-          opportunities: revenue.opportunities.map((o) => ({
-            label: o.label,
-            monthlyLow: o.monthlyLow,
-            monthlyHigh: o.monthlyHigh,
-          })),
-        },
       },
     });
     if (aiRecs.recommendations) {
@@ -290,7 +248,6 @@ export async function runScanPipeline(
             categoryLabel: competitor.categoryLabel,
           }
         : undefined,
-    revenue,
   };
 
   return { result, meta };
