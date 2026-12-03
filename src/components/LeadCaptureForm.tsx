@@ -46,6 +46,8 @@ export interface LeadCaptureContext {
   scanPass?: string;
   /** JSON scan summary (score, gaps) used only if the server cannot load the saved scan. */
   summary?: string;
+  /** The visitor used "Request a Free Growth Review"; flags the team's alert. */
+  wantsReview?: boolean;
 }
 
 /**
@@ -85,6 +87,9 @@ export function LeadCaptureForm({
         <input type="hidden" name="scanPass" value={context.scanPass} />
       ) : null}
       <input type="hidden" name="reportUrl" value={reportUrl} />
+      {context.wantsReview ? (
+        <input type="hidden" name="wantsReview" value="1" />
+      ) : null}
       {context.summary ? (
         <input type="hidden" name="scanSummary" value={context.summary} />
       ) : null}

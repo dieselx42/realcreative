@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BOOKING_FALLBACK_HREF, BRAND } from "@/lib/brand";
+import { BRAND } from "@/lib/brand";
 import type { ReportSummary } from "@/lib/report-summary";
 import { scoreBand, type ScoreBandKey } from "@/lib/score-bands";
 
@@ -68,10 +68,6 @@ function httpUrl(value?: string | null): string | null {
 
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name;
-}
-
-function bookingHref(): string {
-  return process.env.NEXT_PUBLIC_CALENDLY_URL || BOOKING_FALLBACK_HREF;
 }
 
 /** Text colors for each band, matching the labels shown on the report page. */
@@ -202,6 +198,8 @@ export interface LeadAlertInput {
   reportUrl?: string;
   scanId?: string | null;
   summary?: LeadAlertSummary;
+  /** The visitor asked for a free Growth Review call (we email them to schedule). */
+  growthReviewRequested?: boolean;
   /** Whether the lead was durably stored in the database. */
   savedToDatabase: boolean;
 }
@@ -232,9 +230,11 @@ export function buildLeadAlertEmail(input: LeadAlertInput): {
   const replySubject = `Your ${BRAND.scoreName} for ${input.restaurantName}`;
   const replyHref = `mailto:${input.email}?subject=${encodeURIComponent(replySubject)}`;
 
+  const wantsReview = Boolean(input.growthReviewRequested);
+  const subjectPrefix = wantsReview ? "Growth Review request" : "New lead";
   const subject = hasScore
-    ? `New lead: ${input.restaurantName} (${input.city}) — scored ${summary!.score}/${summary!.maxScore}`
-    : `New lead: ${input.restaurantName} (${input.city})`;
+    ? `${subjectPrefix}: ${input.restaurantName} (${input.city}) — scored ${summary!.score}/${summary!.maxScore}`
+    : `${subjectPrefix}: ${input.restaurantName} (${input.city})`;
 
   // Score + opportunity panel
   const scorePanel = hasScore
@@ -295,9 +295,13 @@ export function buildLeadAlertEmail(input: LeadAlertInput): {
 
   const inner = `
     <tr><td style="padding:22px 32px 0;">
-      <span style="display:inline-block;font-family:${FONT};font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${C.brandText};background:${C.brandSoft};border:1px solid ${C.brandBorder};border-radius:999px;padding:4px 12px;">New lead</span>
+      <span style="display:inline-block;font-family:${FONT};font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${C.brandText};background:${C.brandSoft};border:1px solid ${C.brandBorder};border-radius:999px;padding:4px 12px;">${wantsReview ? "Growth Review request" : "New lead"}</span>
       <h1 style="margin:14px 0 0;font-family:${FONT};font-size:26px;line-height:32px;font-weight:800;color:${C.ink};">${escapeHtml(input.restaurantName)}</h1>
-      <p style="margin:6px 0 0;font-family:${FONT};font-size:15px;line-height:23px;color:${C.soft};"><strong>${escapeHtml(input.contactName)}</strong> just unlocked their full report. Reach out while it&rsquo;s fresh.</p>
+      <p style="margin:6px 0 0;font-family:${FONT};font-size:15px;line-height:23px;color:${C.soft};"><strong>${escapeHtml(input.contactName)}</strong> ${
+        wantsReview
+          ? "asked for a free Growth Review. Email them to schedule the call."
+          : "just unlocked their full report. Reach out while it&rsquo;s fresh."
+      }</p>
     </td></tr>
     ${scorePanel ? `<tr><td style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>${scorePanel}` : ""}
     <tr><td style="padding:22px 32px 0;">
@@ -342,8 +346,10 @@ export function buildLeadAlertEmail(input: LeadAlertInput): {
   });
 
   const lines = [
-    `NEW LEAD — ${input.restaurantName}`,
-    `${input.contactName} just unlocked their full report.`,
+    `${wantsReview ? "GROWTH REVIEW REQUEST" : "NEW LEAD"} — ${input.restaurantName}`,
+    wantsReview
+      ? `${input.contactName} asked for a free Growth Review. Email them to schedule the call.`
+      : `${input.contactName} just unlocked their full report.`,
     "",
     ...(hasScore
       ? [`${BRAND.scoreName}: ${summary!.score}/${summary!.maxScore} (${tone!.label}) — sales opportunity: ${tone!.opportunity}`]
@@ -396,6 +402,8 @@ export interface SendReportEmailInput {
   reportUrl?: string;
   /** Built on the server from the saved scan; absent when it can't be loaded. */
   summary?: ReportSummary;
+  /** They already asked for a Growth Review, so confirm it instead of offering it. */
+  reviewRequested?: boolean;
 }
 
 export function buildReportEmail(input: SendReportEmailInput): {
@@ -406,8 +414,16 @@ export function buildReportEmail(input: SendReportEmailInput): {
   const restaurant = input.restaurantName || "your restaurant";
   const name = input.contactName ? firstName(input.contactName) : "there";
   const report = httpUrl(input.reportUrl);
-  const booking = bookingHref();
   const summary = input.summary;
+  const requested = Boolean(input.reviewRequested);
+  // Takes them back to the request section of their report. Never a mailto:
+  // calls are scheduled by email once they have asked for one.
+  const requestHref = (() => {
+    if (!report) return null;
+    const u = new URL(report);
+    u.hash = "growth-review";
+    return u.toString();
+  })();
 
   const hasScore =
     typeof summary?.score === "number" &&
@@ -470,9 +486,13 @@ export function buildReportEmail(input: SendReportEmailInput): {
     <tr><td style="padding:22px 32px 0;">${report ? button(report, "View your full report", "primary") : ""}</td></tr>
     <tr><td style="padding:14px 32px 0;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.brandSoft};border:1px solid ${C.brandBorder};border-radius:12px;"><tr><td style="padding:18px 20px;">
-        <div style="font-family:${FONT};font-size:15px;font-weight:700;color:${C.ink};">Want help acting on it?</div>
-        <p style="margin:6px 0 14px;font-family:${FONT};font-size:14px;line-height:22px;color:${C.soft};">Book a free 30-minute Growth Review. We&rsquo;ll walk through your report and build a prioritized plan for your restaurant.</p>
-        ${button(booking, "Schedule a Free Growth Review", "secondary")}
+        <div style="font-family:${FONT};font-size:15px;font-weight:700;color:${C.ink};">${requested ? "Your Growth Review request is in" : "Want help acting on it?"}</div>
+        <p style="margin:6px 0 ${requested || !requestHref ? "0" : "14px"};font-family:${FONT};font-size:14px;line-height:22px;color:${C.soft};">${
+          requested
+            ? "We&rsquo;ll email you to find a time for your free 30-minute Growth Review, where we&rsquo;ll walk through your report together."
+            : "A free 30-minute Growth Review is a walk through your report and a prioritized plan for your restaurant. Request one from your report and we&rsquo;ll email you to schedule it."
+        }</p>
+        ${!requested && requestHref ? button(requestHref, "Request a Free Growth Review", "secondary") : ""}
       </td></tr></table>
     </td></tr>
     <tr><td style="padding:22px 32px 26px;">
@@ -507,7 +527,9 @@ export function buildReportEmail(input: SendReportEmailInput): {
     ...(fix ? ["", `Your #1 fix: ${fix.title}`, fix.detail] : []),
     ...(report ? ["", `View your full report: ${report}`] : []),
     "",
-    `Want help acting on it? Book a free 30-minute Growth Review: ${booking}`,
+    requested
+      ? "Your Growth Review request is in. We'll email you to find a time for your free 30-minute call."
+      : `Want help acting on it? Request a free 30-minute Growth Review from your report and we'll email you to schedule it${requestHref ? `: ${requestHref}` : "."}`,
     "",
     `— ${BRAND.name}, a free tool by ${BRAND.parent.name}`,
   ].join("\n");

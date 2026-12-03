@@ -225,12 +225,64 @@ export async function captureLead(
     };
   }
 
+  const reportUrlRaw = formData.get("reportUrl");
+  const reportUrl = typeof reportUrlRaw === "string" ? reportUrlRaw : undefined;
+  const goalLabel =
+    GOAL_OPTIONS.find((o) => o.value === parsed.data.goal)?.label ?? null;
+  // Set when the visitor used "Request a Free Growth Review" before submitting.
+  const wantsReview = formData.get("wantsReview") === "1";
+
+  // Build the emails' scan summary on the server from the saved result, not
+  // from anything the browser sent. The browser-supplied summary is only a
+  // fallback for the team alert if the saved result can't be loaded.
+  let serverSummary: ReturnType<typeof summarizeStored> | undefined;
+  if (scanId) {
+    try {
+      const stored = await getStoredScanResult(scanId);
+      if (stored) serverSummary = summarizeStored(stored);
+    } catch (error) {
+      console.warn("Could not load the saved scan for the emails", error);
+    }
+  }
+
   if (scanId) {
     try {
       const existing = await getScanRequest(scanId);
-      // Already captured for this scan (double-click, replay): succeed quietly
-      // without saving or emailing a second time.
-      if (existing?.leadId) return { ok: true };
+      // Already captured for this scan (double-click, replay, or a returning
+      // visitor): succeed without saving or sending the report again. The one
+      // thing worth a new alert is a Growth Review request, so the team knows.
+      if (existing?.leadId) {
+        if (wantsReview) {
+          let alertOk = false;
+          try {
+            const alert = await sendLeadAlertEmail({
+              contactName: parsed.data.contactName,
+              email: parsed.data.email,
+              phone: parsed.data.phone,
+              restaurantName: parsed.data.restaurantName,
+              websiteUrl: parsed.data.websiteUrl,
+              city: parsed.data.city,
+              numberOfLocations: parsed.data.numberOfLocations,
+              goalLabel,
+              reportUrl,
+              scanId,
+              summary: serverSummary ?? parseSummary(formData.get("scanSummary")),
+              growthReviewRequested: true,
+              savedToDatabase: isSupabaseConfigured(),
+            });
+            alertOk = alert.ok;
+          } catch (error) {
+            console.warn("Growth Review alert threw", error);
+          }
+          if (!alertOk) {
+            return {
+              ok: false,
+              formError: "Something went wrong. Please try again in a moment.",
+            };
+          }
+        }
+        return { ok: true };
+      }
     } catch (error) {
       console.warn("Could not check for an existing lead", error);
     }
@@ -248,24 +300,6 @@ export async function captureLead(
 
   // 2. Notify the team and email the visitor their report — both best-effort,
   //    run together so the visitor isn't kept waiting on two sequential sends.
-  const reportUrlRaw = formData.get("reportUrl");
-  const reportUrl = typeof reportUrlRaw === "string" ? reportUrlRaw : undefined;
-  const goalLabel =
-    GOAL_OPTIONS.find((o) => o.value === parsed.data.goal)?.label ?? null;
-
-  // Build the emails' scan summary on the server from the saved result, not
-  // from anything the browser sent. The browser-supplied summary is only a
-  // fallback for the team alert if the saved result can't be loaded.
-  let serverSummary: ReturnType<typeof summarizeStored> | undefined;
-  if (scanId) {
-    try {
-      const stored = await getStoredScanResult(scanId);
-      if (stored) serverSummary = summarizeStored(stored);
-    } catch (error) {
-      console.warn("Could not load the saved scan for the emails", error);
-    }
-  }
-
   const [alertResult, reportResult] = await Promise.allSettled([
     sendLeadAlertEmail({
       contactName: parsed.data.contactName,
@@ -279,6 +313,7 @@ export async function captureLead(
       reportUrl,
       scanId,
       summary: serverSummary ?? parseSummary(formData.get("scanSummary")),
+      growthReviewRequested: wantsReview,
       savedToDatabase,
     }),
     sendReportEmail({
@@ -287,6 +322,7 @@ export async function captureLead(
       restaurantName: parsed.data.restaurantName,
       reportUrl,
       summary: serverSummary,
+      reviewRequested: wantsReview,
     }),
   ]);
 

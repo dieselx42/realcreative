@@ -21,14 +21,6 @@ export const BRAND = {
     legalName: "Creative Mindworks Marketing LLC",
     url: "https://creativemindworks.com",
   },
-  /** Where lead alerts go and where "book a call" falls back to. */
+  /** Where lead alerts go. Never shown to visitors: calls are set up by email. */
   contactEmail: "phillip@creativemindworks.com",
 } as const;
-
-/**
- * The "Schedule a Free Growth Review" destination: a scheduling link when
- * NEXT_PUBLIC_CALENDLY_URL is set, otherwise an email to the team.
- */
-export const BOOKING_FALLBACK_HREF = `mailto:${BRAND.contactEmail}?subject=${encodeURIComponent(
-  "Free Growth Review",
-)}`;

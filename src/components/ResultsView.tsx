@@ -7,7 +7,7 @@ import { LeadCaptureForm } from "@/components/LeadCaptureForm";
 import { Logo } from "@/components/Logo";
 import { ScoreDial } from "@/components/ScoreDial";
 import { track } from "@/lib/analytics";
-import { BOOKING_FALLBACK_HREF, BRAND } from "@/lib/brand";
+import { BRAND } from "@/lib/brand";
 import { SCORE_CATEGORIES } from "@/lib/scoring/categories";
 import { scoreBand } from "@/lib/score-bands";
 import { GOAL_OPTIONS } from "@/lib/validation";
@@ -37,7 +37,6 @@ const SCAN_STEPS = [
   "Comparing you to nearby restaurants…",
 ];
 
-const CALENDLY_URL = process.env.NEXT_PUBLIC_CALENDLY_URL;
 const SCREENSHOT_BASE =
   process.env.NEXT_PUBLIC_SCREENSHOT_BASE || "https://image.thum.io/get/width/1000/";
 
@@ -374,6 +373,7 @@ export function ResultsView({
   const [failMessage, setFailMessage] = useState<string | undefined>();
   const [attempt, setAttempt] = useState(0);
   const [unlocked, setUnlocked] = useState(false);
+  const [reviewRequested, setReviewRequested] = useState(false);
   const completedTracked = useRef(false);
 
   // Analytics: one scan_completed per page view, with the score band only.
@@ -466,6 +466,23 @@ export function ResultsView({
   }, [step, result]);
 
   const revealed = result && step >= SCAN_STEPS.length - 1;
+
+  // The report email links to #growth-review, but that section only exists once
+  // the report has rendered, so the browser's own jump to it can't work.
+  useEffect(() => {
+    if (!revealed || window.location.hash !== "#growth-review") return;
+    document.getElementById("growth-review")?.scrollIntoView({ block: "center" });
+  }, [revealed]);
+
+  const requestGrowthReview = () => {
+    setReviewRequested(true);
+    track("cta_click", { cta: "growth_review" });
+    const field = document.getElementById("contactName");
+    if (!field) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    field.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    field.focus({ preventScroll: true });
+  };
   const goalCategory = GOAL_OPTIONS.find((o) => o.value === goal)?.category;
 
   if (failed) {
@@ -830,6 +847,7 @@ export function ResultsView({
                     goal,
                     scanPass,
                     summary: buildScanSummary(result, meta),
+                    wantsReview: reviewRequested,
                   }}
                   onUnlock={() => {
                     track("report_unlocked");
@@ -842,7 +860,10 @@ export function ResultsView({
         </section>
 
         {/* CTA */}
-        <section className="mt-10 rounded-2xl bg-ink px-6 py-10 text-center sm:px-10 print:hidden">
+        <section
+          id="growth-review"
+          className="mt-10 rounded-2xl bg-ink px-6 py-10 text-center sm:px-10 print:hidden"
+        >
           <h2 className="text-2xl font-extrabold text-white">
             Ready to turn this score into more orders?
           </h2>
@@ -850,20 +871,28 @@ export function ResultsView({
             Get a free 30-minute Growth Review. We&apos;ll walk through your
             report and build a prioritized plan for your restaurant.
           </p>
-          <a
-            href={CALENDLY_URL ?? BOOKING_FALLBACK_HREF}
-            target={CALENDLY_URL ? "_blank" : undefined}
-            rel={CALENDLY_URL ? "noopener noreferrer" : undefined}
-            onClick={() =>
-              track("cta_click", {
-                cta: "growth_review",
-                method: CALENDLY_URL ? "scheduler" : "email",
-              })
-            }
-            className="mt-6 inline-flex items-center justify-center rounded-lg bg-brand-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-600"
-          >
-            Schedule a Free Growth Review
-          </a>
+          {unlocked ? (
+            <p className="mx-auto mt-6 max-w-xl rounded-lg bg-white/10 px-4 py-3 text-sm font-medium text-white">
+              {reviewRequested
+                ? "Request received. We'll email you to schedule your free Growth Review."
+                : "You're all set. We have your details and will email you to schedule your free Growth Review."}
+            </p>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={requestGrowthReview}
+                className="mt-6 inline-flex items-center justify-center rounded-lg bg-brand-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-600"
+              >
+                Request a Free Growth Review
+              </button>
+              <p className="mt-3 text-xs text-slate-400">
+                {reviewRequested
+                  ? "Add your details above and we'll email you to schedule your call."
+                  : "We'll ask for your details, then email you to schedule your call."}
+              </p>
+            </>
+          )}
         </section>
       </div>
     </main>
